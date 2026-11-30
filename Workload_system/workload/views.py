@@ -138,6 +138,24 @@ def _active_subjects():
     )
 
 
+def _semester_options(semesters, selected=None):
+    """Semester choices for the faculty profile switcher (id + labels)."""
+    options = [{
+        'id': s.id,
+        'label': s.get_semester_display(),
+        'term': str(s),
+        'is_selected': selected is not None and s.id == selected.id,
+    } for s in semesters]
+    if selected is not None and all(o['id'] != selected.id for o in options):
+        options.insert(0, {
+            'id': selected.id,
+            'label': selected.get_semester_display(),
+            'term': str(selected),
+            'is_selected': True,
+        })
+    return options
+
+
 
 # views.py — _annotate_subject_progress
 
@@ -376,6 +394,24 @@ def update_remarks(request, employee_id):
             status=400
         )
 
+    # Overload / service credits are per-semester; adviser notes stay global.
+    per_semester = {'overload_hours', 'overload_subjects', 'service_credits'}
+    per_semester_updated = {k: v for k, v in updated.items() if k in per_semester}
+    semester = None
+    if per_semester_updated:
+        semester_id = (request.POST.get('semester') or '').strip()
+        if not semester_id:
+            return JsonResponse(
+                {'success': False,
+                 'error': 'A semester is required to save overload/service credits.'},
+                status=400
+            )
+        semester = models.Semester.objects.filter(pk=semester_id).first()
+        if semester is None:
+            return JsonResponse(
+                {'success': False, 'error': 'Semester not found'}, status=404
+            )
+
     try:
         profile = models.FacultyProfile.objects.get(employee_id=employee_id)
     except models.FacultyProfile.DoesNotExist:
@@ -394,9 +430,17 @@ def update_remarks(request, employee_id):
             status=403
         )
 
-    for k, v in updated.items():
-        setattr(profile, k, v)
-    profile.save(update_fields=list(updated.keys()))
+    if 'adviser_notes' in updated:
+        profile.adviser_notes = updated['adviser_notes']
+        profile.save(update_fields=['adviser_notes'])
+
+    if per_semester_updated:
+        remark, _ = models.FacultySemesterRemark.objects.get_or_create(
+            faculty=profile, semester=semester,
+        )
+        for k, v in per_semester_updated.items():
+            setattr(remark, k, v)
+        remark.save(update_fields=list(per_semester_updated.keys()))
 
     return JsonResponse({
         'success': True,
@@ -1042,23 +1086,65 @@ def faculty_info_data(request, employee_id):
             .select_related('academic_year')
             .order_by('-academic_year__year_label', 'semester')
         )
+        # Semesters in which this faculty member actually teaches. Defaulting
+        # to these (instead of the globally current semester) means a subject
+        # added for another term still shows up in the profile.
+        member_semesters = (
+            models.Semester.objects
+            .select_related('academic_year')
+            .filter(
+                offerings__subject__faculty=member,
+                offerings__subject__is_active=True,
+                offerings__is_active=True,
+            )
+            .distinct()
+            .order_by('-academic_year__year_label', '-semester')
+        )
+
         semester_q = request.GET.get('semester', '').strip()
         active_semester = None
         if semester_q:
-            active_semester = all_semesters.filter(pk=semester_q).first()
+            active_semester = member_semesters.filter(pk=semester_q).first()
+            if active_semester is None:
+                active_semester = all_semesters.filter(pk=semester_q).first()
+        # Default to the current semester when the faculty teaches in it;
+        # otherwise fall back to the newest term they actually teach in.
+        if active_semester is None:
+            current = models.Semester.get_current()
+            if current is not None and member_semesters.filter(pk=current.pk).exists():
+                active_semester = current
+        if active_semester is None:
+            active_semester = member_semesters.first()
         if active_semester is None:
             active_semester = models.Semester.get_current()
         if active_semester is None:
             active_semester = all_semesters.first()
 
+        # Semester buttons: every term of the same academic year, so the two
+        # semesters can be viewed separately in the faculty profile.
+        if active_semester is not None:
+            semester_choices = (
+                models.Semester.objects
+                .filter(academic_year_id=active_semester.academic_year_id)
+                .order_by('semester')
+            )
+        else:
+            semester_choices = member_semesters
+
         # ── Subjects (semester-scoped when possible) ──
+        # Subjects without any offering (e.g. created in admin without an
+        # inline offering) are still part of the faculty's load, so include
+        # them rather than silently hiding them.
         if active_semester is not None:
             subjects_qs = (
                 _active_subjects()
+                .filter(faculty=member)
                 .filter(
-                    faculty=member,
-                    offerings__semester=active_semester,
-                    offerings__is_active=True,
+                    Q(
+                        offerings__semester=active_semester,
+                        offerings__is_active=True,
+                    )
+                    | Q(offerings__isnull=True)
                 )
                 .distinct()
                 .order_by('subject_code')
@@ -1134,6 +1220,7 @@ def faculty_info_data(request, employee_id):
             'last_login': last_login,
             'semester_id': active_semester.id if active_semester else None,
             'term': str(active_semester) if active_semester else '',
+            'semester_options': _semester_options(semester_choices, active_semester),
             'total_subjects': subjects_qs.count(),
             'total_schedules': total_schedules,
             'total_hours': round(total_hours, 1),
@@ -2264,6 +2351,7 @@ def class_program_view(request, employee_id):
         total_lec = payload['total_lec']
         total_lab = payload['total_lab']
         total_lab_raw = payload['total_lab_raw']
+        total_raw = payload['total_raw']
         total_weighted = payload['total_weighted']
         total_students = payload['total_students']
 
@@ -2290,6 +2378,7 @@ def class_program_view(request, employee_id):
         desig_hours_total = payload['desig_hours_total']
 
         grand_total_hours = payload['grand_total_hours']
+        grand_total_raw = payload['grand_total_raw']
 
         can_edit_other = (
             current_faculty.is_chairman
@@ -2297,6 +2386,7 @@ def class_program_view(request, employee_id):
         )
 
         actions = payload['actions']
+        semester_remark = _get_semester_remark(viewing_faculty, active_semester)
 
         if active_semester is not None:
             term_display = str(active_semester)
@@ -2321,15 +2411,17 @@ def class_program_view(request, employee_id):
             'can_edit_actions': can_edit_other,
 
             'grand_total_hours': round(grand_total_hours, 1),
-            'overload_hours': viewing_faculty.overload_hours,
-            'overload_subjects': viewing_faculty.overload_subjects,
-            'service_credits': viewing_faculty.service_credits,
+            'grand_total_raw': round(grand_total_raw, 1),
+            'overload_hours': semester_remark.overload_hours if semester_remark else '',
+            'overload_subjects': semester_remark.overload_subjects if semester_remark else '',
+            'service_credits': semester_remark.service_credits if semester_remark else '',
             'adviser_notes': viewing_faculty.adviser_notes,
 
             'workload_rows': workload_rows,
             'total_lec': round(total_lec, 1),
             'total_lab': round(total_lab, 1),
             'total_lab_raw': round(total_lab_raw, 1),
+            'total_raw': round(total_raw, 1),
             'total_weighted': round(total_weighted, 1),
             'total_students': total_students,
             'no_preparations': no_preparations,
@@ -2953,6 +3045,25 @@ def all_class_programs(request):
         faculty_page = list(page_obj.object_list)
         total_classes = 0
 
+        # Students are counted per offering, so scope the sum to this semester.
+        student_totals = {}
+        if active_semester is not None and faculty_page:
+            rows = (
+                models.SubjectOffering.objects
+                .filter(
+                    semester=active_semester,
+                    is_active=True,
+                    subject__is_active=True,
+                    subject__faculty__in=faculty_page,
+                )
+                .values('subject__faculty_id')
+                .annotate(total=Sum('total_students'))
+            )
+            student_totals = {
+                row['subject__faculty_id']: row['total'] or 0
+                for row in rows
+            }
+
         for member in faculty_page:
             # ── schedule_count scoped to semester ──
             sched_qs = models.ClassSchedule.objects.filter(
@@ -2965,10 +3076,7 @@ def all_class_programs(request):
             member.schedule_count = sched_qs.count()
             total_classes += member.schedule_count
 
-            # Prefetched above, already semester-scoped → no extra query
-            member.student_total = sum(
-                s.total_students for s in member.subjects.all()
-            )
+            member.student_total = student_totals.get(member.employee_id, 0)
 
         page_obj.object_list = faculty_page
 
@@ -3059,6 +3167,7 @@ def class_program_data(request, employee_id):
         total_lec = payload['total_lec']
         total_lab = payload['total_lab']
         total_lab_raw = payload['total_lab_raw']
+        total_raw = payload['total_raw']
         total_weighted = payload['total_weighted']
         total_students = payload['total_students']
         no_preparations = payload['no_preparations']
@@ -3067,8 +3176,10 @@ def class_program_data(request, employee_id):
         other_hours_total = payload['other_hours_total']
         desig_hours_total = payload['desig_hours_total']
         grand_total_hours = payload['grand_total_hours']
+        grand_total_raw = payload['grand_total_raw']
         actions = payload['actions']
         schedule_count = len(schedules)
+        semester_remark = _get_semester_remark(viewing_faculty, active_semester)
 
 
         return JsonResponse({
@@ -3090,9 +3201,9 @@ def class_program_data(request, employee_id):
 
             'schedule_count': schedule_count,
 
-            'overload_hours': viewing_faculty.overload_hours or '',
-            'overload_subjects': viewing_faculty.overload_subjects or '',
-            'service_credits': viewing_faculty.service_credits or '',
+            'overload_hours': (semester_remark.overload_hours if semester_remark else '') or '',
+            'overload_subjects': (semester_remark.overload_subjects if semester_remark else '') or '',
+            'service_credits': (semester_remark.service_credits if semester_remark else '') or '',
             'adviser_notes': viewing_faculty.adviser_notes or '',
 
             'time_slots': time_slots,
@@ -3100,6 +3211,7 @@ def class_program_data(request, employee_id):
             'total_lec': round(total_lec, 1),
             'total_lab': round(total_lab, 1),
             'total_lab_raw': round(total_lab_raw, 1),
+            'total_raw': round(total_raw, 1),
             'total_weighted': round(total_weighted, 1),
 
             'workload_rows': workload_rows,
@@ -3112,6 +3224,7 @@ def class_program_data(request, employee_id):
             'other_hours_total': round(other_hours_total, 1),
             'desig_hours_total': round(desig_hours_total, 1),
             'grand_total_hours': round(grand_total_hours, 1),
+            'grand_total_raw': round(grand_total_raw, 1),
 
             'can_edit_other': (
                 current_faculty.is_chairman
@@ -3818,11 +3931,110 @@ def room_delete(request, room_id):
         room = get_object_or_404(models.Room, id=room_id)
         
         room_code = room.room_code
+        # Soft delete: the room is archived and can be restored later.
+        room.is_deleted = True
+        room.deleted_at = timezone.now()
+        room.deleted_by = current_faculty
+        room.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+
+        return JsonResponse({
+            'success': True,
+            'message': f'Room {room_code} moved to the archive.'
+        })
+
+    except models.FacultyProfile.DoesNotExist:
+        return JsonResponse({'error': 'Faculty not found'}, status=404)
+    except (ValidationError, IntegrityError, ValueError, TypeError) as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def room_archive(request):
+    if not request.session.get('faculty_id'):
+        messages.error(request, 'Please login to access this page.')
+        return redirect('login')
+
+    try:
+        faculty = models.FacultyProfile.objects.get(
+            employee_id=request.session['faculty_id']
+        )
+        if not faculty.is_chairman:
+            messages.error(request, 'You do not have permission to access this page.')
+            return redirect('dashboard')
+
+        archived_rooms = models.Room.all_objects.filter(
+            is_deleted=True
+        ).select_related('deleted_by').order_by('-deleted_at', 'building_name', 'room_name')
+
+        return render(request, 'room_archive.html', {
+            'faculty': faculty,
+            'archived_rooms': archived_rooms,
+            'archived_count': archived_rooms.count(),
+        })
+
+    except models.FacultyProfile.DoesNotExist:
+        messages.error(request, 'Faculty profile not found.')
+        return redirect('login')
+
+
+def room_restore(request, room_id):
+    if not request.session.get('faculty_id'):
+        return JsonResponse({'error': 'Unauthorized'}, status=401)
+
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+
+    try:
+        current_faculty = models.FacultyProfile.objects.get(
+            employee_id=request.session['faculty_id']
+        )
+        if not current_faculty.is_chairman:
+            return JsonResponse({'error': 'Permission denied'}, status=403)
+
+        room = get_object_or_404(models.Room.all_objects, id=room_id, is_deleted=True)
+
+        # The code may have been reused by a live room while this one was archived.
+        if models.Room.objects.filter(room_code=room.room_code).exists():
+            return JsonResponse({
+                'error': f'Cannot restore: room code "{room.room_code}" is already used by an active room.'
+            }, status=400)
+
+        room.is_deleted = False
+        room.deleted_at = None
+        room.deleted_by = None
+        room.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+
+        return JsonResponse({
+            'success': True,
+            'message': f'Room {room.room_code} restored successfully.'
+        })
+
+    except models.FacultyProfile.DoesNotExist:
+        return JsonResponse({'error': 'Faculty not found'}, status=404)
+    except (ValidationError, IntegrityError, ValueError, TypeError) as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+def room_permanent_delete(request, room_id):
+    if not request.session.get('faculty_id'):
+        return JsonResponse({'error': 'Unauthorized'}, status=401)
+
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST required'}, status=405)
+
+    try:
+        current_faculty = models.FacultyProfile.objects.get(
+            employee_id=request.session['faculty_id']
+        )
+        if not current_faculty.is_chairman:
+            return JsonResponse({'error': 'Permission denied'}, status=403)
+
+        room = get_object_or_404(models.Room.all_objects, id=room_id, is_deleted=True)
+        room_code = room.room_code
         room.delete()
 
         return JsonResponse({
             'success': True,
-            'message': f'Room {room_code} deleted successfully.'
+            'message': f'Room {room_code} permanently deleted.'
         })
 
     except models.FacultyProfile.DoesNotExist:
@@ -4593,6 +4805,15 @@ def other_assignment_delete(request, employee_id, assignment_id):
 # STUDENT COUNTS — per-subject and grand-total (DB-backed)
 # ============================================================
 
+def _get_semester_remark(faculty, semester):
+    """Per-semester overload/service-credit row (None when absent)."""
+    if semester is None:
+        return None
+    return models.FacultySemesterRemark.objects.filter(
+        faculty=faculty, semester=semester,
+    ).first()
+
+
 def _can_edit_students(requesting_faculty, target_faculty):
     """Chairman can edit anyone's; a faculty can edit only their own."""
     return (
@@ -4638,19 +4859,52 @@ def update_subject_students(request, employee_id, subject_id):
                 {'success': False, 'error': 'Students must be >= 0.'}, status=400
             )
 
-        subject.total_students = students
-        subject.save(update_fields=['total_students'])
+        # Counts are stored per offering, so a semester must be supplied.
+        semester_id = (
+            payload.get('semester') or request.GET.get('semester') or ''
+        )
+        semester_id = str(semester_id).strip()
+        if not semester_id:
+            return JsonResponse(
+                {'success': False,
+                 'error': 'A semester is required to save student counts.'},
+                status=400
+            )
+        semester = models.Semester.objects.filter(pk=semester_id).first()
+        if semester is None:
+            return JsonResponse(
+                {'success': False, 'error': 'Semester not found'}, status=404
+            )
+
+        offering = models.SubjectOffering.objects.filter(
+            subject=subject, semester=semester,
+        ).first()
+        if offering is None:
+            return JsonResponse(
+                {'success': False,
+                 'error': 'This subject has no offering in the selected semester.'},
+                status=400
+            )
+
+        offering.total_students = students
+        offering.save(update_fields=['total_students'])
 
         total = (
-            models.Subject.objects
-            .filter(faculty=target, is_active=True)
+            models.SubjectOffering.objects
+            .filter(
+                subject__faculty=target,
+                subject__is_active=True,
+                semester=semester,
+                is_active=True,
+            )
             .aggregate(s=Sum('total_students'))['s'] or 0
         )
 
         return JsonResponse({
             'success': True,
             'subject_id': subject.id,
-            'subject_students': subject.total_students,
+            'offering_id': offering.id,
+            'subject_students': offering.total_students,
             'total_students': total,
         })
 
@@ -4700,42 +4954,66 @@ def update_total_students(request, employee_id):
                 {'success': False, 'error': 'Total must be >= 0.'}, status=400
             )
 
+        # Counts are stored per offering, so a semester must be supplied.
+        semester_id = (
+            payload.get('semester') or request.GET.get('semester') or ''
+        )
+        semester_id = str(semester_id).strip()
+        if not semester_id:
+            return JsonResponse(
+                {'success': False,
+                 'error': 'A semester is required to save student counts.'},
+                status=400
+            )
+        semester = models.Semester.objects.filter(pk=semester_id).first()
+        if semester is None:
+            return JsonResponse(
+                {'success': False, 'error': 'Semester not found'}, status=404
+            )
+
         with transaction.atomic():
-            subjects = list(
-                models.Subject.objects.select_for_update()
-                .filter(faculty=target, is_active=True)
+            offerings = list(
+                models.SubjectOffering.objects.select_for_update()
+                .filter(
+                    subject__faculty=target,
+                    subject__is_active=True,
+                    semester=semester,
+                    is_active=True,
+                )
                 .order_by('pk')
             )
-            if not subjects:
+            if not offerings:
                 return JsonResponse(
-                    {'success': False, 'error': 'No subjects to update.'}, status=400
+                    {'success': False,
+                     'error': 'No subjects to update in this semester.'},
+                    status=400
                 )
 
-            current_sum = sum(s.total_students for s in subjects)
+            current_sum = sum(o.total_students for o in offerings)
             if current_sum == total:
                 # Nothing to change — don't touch the rows at all.
                 return JsonResponse({'success': True, 'total_students': total})
 
             if current_sum > 0:
-                # Proportional scaling; the last subject absorbs the rounding
+                # Proportional scaling; the last offering absorbs the rounding
                 # remainder so the total always matches exactly.
                 remaining = total
-                for i, s in enumerate(subjects):
-                    if i == len(subjects) - 1:
-                        s.total_students = remaining
+                for i, o in enumerate(offerings):
+                    if i == len(offerings) - 1:
+                        o.total_students = remaining
                     else:
-                        share = round(s.total_students / current_sum * total)
+                        share = round(o.total_students / current_sum * total)
                         share = max(0, min(share, remaining))
-                        s.total_students = share
+                        o.total_students = share
                         remaining -= share
-                    s.save(update_fields=['total_students'])
+                    o.save(update_fields=['total_students'])
             else:
                 # Even split
-                per = total // len(subjects)
-                remainder = total - per * len(subjects)
-                for i, s in enumerate(subjects):
-                    s.total_students = per + (1 if i < remainder else 0)
-                    s.save(update_fields=['total_students'])
+                per = total // len(offerings)
+                remainder = total - per * len(offerings)
+                for i, o in enumerate(offerings):
+                    o.total_students = per + (1 if i < remainder else 0)
+                    o.save(update_fields=['total_students'])
 
         return JsonResponse({'success': True, 'total_students': total})
 

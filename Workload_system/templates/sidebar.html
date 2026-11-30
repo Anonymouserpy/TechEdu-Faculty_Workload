@@ -105,6 +105,14 @@
                 <span class="text-xs font-semibold {% if request.resolver_match.url_name == 'room_list' %}bg-blue-600 text-white{% else %}bg-white/80 text-slate-600{% endif %} px-2 py-0.5 rounded-full">{{ room_count|default:0 }}</span>
             </a>
 
+            <a href="{% url 'room_archive' %}"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200
+                      {% if request.resolver_match.url_name == 'room_archive' %}bg-blue-600/10 text-blue-400 border-l-2 border-blue-500
+                      {% else %}text-slate-600 hover:bg-white/70 hover:text-slate-900 border-l-2 border-transparent{% endif %}">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>
+                <span class="flex-1">Room Archive</span>
+            </a>
+
             <a href="{% url 'faculty_list' %}"
                class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200
                       {% if request.resolver_match.url_name == 'faculty_list' %}bg-blue-600/10 text-blue-400 border-l-2 border-blue-500

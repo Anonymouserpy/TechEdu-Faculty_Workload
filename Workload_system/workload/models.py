@@ -129,6 +129,13 @@ class FacultyProfile(models.Model):
 # =============================================================
 # ROOM MODEL
 # =============================================================
+class ActiveRoomManager(models.Manager):
+    """Default manager: archived (soft-deleted) rooms are invisible."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_deleted=False)
+
+
 class Room(models.Model):
     PROGRAM_CHOICES = [
         ('BTLED',  'Bachelor of Technology and Livelihood Education'),
@@ -141,15 +148,32 @@ class Room(models.Model):
 
     program = models.CharField(max_length=20, choices=PROGRAM_CHOICES, default='BTVTED')
     room_name = models.CharField(max_length=50)
-    room_code = models.CharField(max_length=20, unique=True)
+    room_code = models.CharField(max_length=20)
     floor_number = models.IntegerField()
     building_name = models.CharField(max_length=50)
     is_available = models.BooleanField(default=True)
 
+    # Soft delete: archived rooms stay in the database so they can be restored.
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        'FacultyProfile', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='deleted_rooms',
+    )
+
+    objects = ActiveRoomManager()
+    all_objects = models.Manager()
+
     class Meta:
         ordering = ['program', 'building_name', 'room_name']
         verbose_name_plural = "Rooms"
-        # FIX #18b: unique_together removed (room_code already globally unique).
+        constraints = [
+            models.UniqueConstraint(
+                fields=['room_code'],
+                condition=models.Q(is_deleted=False),
+                name='uniq_active_room_code',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.room_code} - {self.building_name} ({self.get_program_display()})"
@@ -237,25 +261,11 @@ class Semester(models.Model):
         ordering = ['academic_year__year_label', 'semester']
         verbose_name = "Semester"
         verbose_name_plural = "Semesters"
-        # FIX #11b: at most one active semester per AY.
-        constraints = [
-            models.UniqueConstraint(
-                fields=['academic_year'],
-                condition=Q(is_active=True),
-                name='one_active_semester_per_ay',
-            ),
-        ]
+        # Both semesters of an academic year may be active at the same time,
+        # so subjects from two terms can be viewed side by side.
 
     def __str__(self):
         return f"{self.get_semester_display()} {self.academic_year.year_label}"
-
-    def save(self, *args, **kwargs):
-        with transaction.atomic():
-            if self.is_active:
-                Semester.objects.filter(
-                    academic_year_id=self.academic_year_id
-                ).exclude(pk=self.pk).update(is_active=False)
-            super().save(*args, **kwargs)
 
     @classmethod
     def get_current(cls):
@@ -370,7 +380,6 @@ class Subject(models.Model):
         default=False,
         help_text="If True, exempt from the section-conflict check.",
     )
-    total_students = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = [
@@ -424,6 +433,22 @@ class Subject(models.Model):
         """Course, year-section and major only (no subject code), so grids
         that already print the code don't repeat it."""
         major_str = f" {self.major}" if self.major else ""
+        year_roman = ['', 'I', 'II', 'III', 'IV'][self.year_level]
+        return f"{self.course_code} {year_roman}-{self.section}{major_str}"
+
+    @property
+    def major_abbreviation(self):
+        """Initials of the major, e.g. 'Food and Service Management' -> 'FSM'."""
+        words = [
+            w for w in (self.major or '').replace('-', ' ').split()
+            if w.lower() not in ('and', 'of', 'the', 'for', 'in', '&')
+        ]
+        return ''.join(w[0].upper() for w in words)
+
+    @property
+    def section_short_abbr(self):
+        """section_display with the major abbreviated (e.g. BTVTED I-B FSM)."""
+        major_str = f" {self.major_abbreviation}" if self.major else ""
         year_roman = ['', 'I', 'II', 'III', 'IV'][self.year_level]
         return f"{self.course_code} {year_roman}-{self.section}{major_str}"
 
@@ -873,7 +898,6 @@ class RoomUtilizationCalculator:
             if not subj:
                 continue
             fac = sched.assigned_faculty
-            year_roman = ['', 'I', 'II', 'III', 'IV'][subj.year_level]
 
             while current < end:
                 key = current.strftime('%H:%M')
@@ -881,7 +905,7 @@ class RoomUtilizationCalculator:
                     matrix[key][sched.day] = {
                         'subject': subj.subject_code,
                         'subject_description': subj.subject_description[:30],
-                        'section': f"{subj.course_code} {year_roman}-{subj.section}",
+                        'section': subj.section_short_abbr,
                         'faculty': fac.full_name if fac else '—',
                         'faculty_id': fac.employee_id if fac else '',
                         'subject_id': subj.id,
@@ -1011,6 +1035,34 @@ class FacultyOtherAssignment(models.Model):
         # PATCH 1: runs clean() even on .objects.create() paths.
         self.full_clean()
         super().save(*args, **kwargs)
+
+
+# =============================================================
+# PER-SEMESTER REMARKS
+# =============================================================
+class FacultySemesterRemark(models.Model):
+    """Remark values that belong to ONE (faculty, semester) pair.
+
+    Overload and service credits are entered per class program, so they must
+    not carry over when the semester selector changes.
+    """
+    faculty = models.ForeignKey(
+        FacultyProfile, on_delete=models.CASCADE, related_name='semester_remarks',
+    )
+    semester = models.ForeignKey(
+        Semester, on_delete=models.CASCADE, related_name='faculty_remarks',
+    )
+    overload_hours = models.CharField(max_length=64, blank=True, default='')
+    overload_subjects = models.TextField(blank=True, default='')
+    service_credits = models.CharField(max_length=64, blank=True, default='')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ['faculty', 'semester']
+        ordering = ['faculty__full_name', 'semester__semester']
+
+    def __str__(self):
+        return f"{self.faculty.full_name} — {self.semester} remarks"
 
 
 # =============================================================

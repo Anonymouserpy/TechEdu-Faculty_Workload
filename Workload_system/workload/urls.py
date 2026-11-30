@@ -23,6 +23,9 @@ urlpatterns = [
 
     # Rooms
     path('rooms/', views.room_list, name='room_list'),
+    path('rooms/archive/', views.room_archive, name='room_archive'),
+    path('room/<int:room_id>/restore/', views.room_restore, name='room_restore'),
+    path('room/<int:room_id>/permanent-delete/', views.room_permanent_delete, name='room_permanent_delete'),
     path('room/create/', views.room_create, name='room_create'),
     path('room/<int:room_id>/edit/', views.room_edit, name='room_edit'),
     path('room/<int:room_id>/toggle-availability/', views.room_toggle_availability, name='room_toggle_availability'),

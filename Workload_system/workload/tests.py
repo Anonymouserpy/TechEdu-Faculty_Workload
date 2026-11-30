@@ -293,6 +293,177 @@ class UtilizationAndProfileTests(BaseDataTestCase):
         self.assertContains(response, 'Instructor II')
 
 
+class RoomArchiveTests(BaseDataTestCase):
+    """Soft delete / restore / permanent delete for rooms."""
+
+    def archive(self, room=None):
+        room = room or self.room
+        return self.client.post(f'/room/{room.id}/delete/')
+
+    def test_archiving_is_a_soft_delete(self):
+        self.login(self.chairman)
+
+        response = self.archive()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.assertFalse(models.Room.objects.filter(pk=self.room.pk).exists())
+
+        archived = models.Room.all_objects.get(pk=self.room.pk)
+        self.assertTrue(archived.is_deleted)
+        self.assertEqual(archived.deleted_by, self.chairman)
+        self.assertIsNotNone(archived.deleted_at)
+
+    def test_archived_room_hides_from_list_and_shows_in_archive(self):
+        self.login(self.chairman)
+        self.archive()
+
+        list_response = self.client.get('/rooms/')
+        self.assertEqual(list_response.status_code, 200)
+        self.assertNotContains(list_response, 'R-101')
+
+        archive_response = self.client.get('/rooms/archive/')
+        self.assertEqual(archive_response.status_code, 200)
+        self.assertContains(archive_response, 'R-101')
+        self.assertEqual(archive_response.context['archived_count'], 1)
+
+    def test_restore_brings_the_room_back(self):
+        self.login(self.chairman)
+        self.archive()
+
+        response = self.client.post(f'/room/{self.room.id}/restore/')
+
+        self.assertEqual(response.status_code, 200)
+        room = models.Room.objects.get(pk=self.room.pk)
+        self.assertFalse(room.is_deleted)
+        self.assertIsNone(room.deleted_at)
+        self.assertIsNone(room.deleted_by)
+
+    def test_restore_is_blocked_when_the_code_was_reused(self):
+        self.login(self.chairman)
+        self.archive()
+        models.Room.objects.create(
+            room_code='R-101',
+            room_name='Room 102',
+            floor_number=1,
+            building_name='Main',
+            program='BTVTED',
+        )
+
+        response = self.client.post(f'/room/{self.room.id}/restore/')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('already used', response.json()['error'])
+
+    def test_permanent_delete_removes_the_archived_room(self):
+        self.login(self.chairman)
+        self.archive()
+
+        response = self.client.post(f'/room/{self.room.id}/permanent-delete/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(models.Room.all_objects.filter(pk=self.room.pk).exists())
+
+    def test_non_chairman_cannot_archive(self):
+        self.login(self.faculty)
+
+        response = self.archive()
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(models.Room.objects.filter(pk=self.room.pk).exists())
+
+
+class PerSemesterProgramDataTests(BaseDataTestCase):
+    """Overload, service credits and student counts are per semester."""
+
+    def setUp(self):
+        super().setUp()
+        self.second = models.Semester.objects.create(
+            academic_year=self.ay, semester='2ND', is_active=False,
+        )
+        self.offering.total_students = 25
+        self.offering.save(update_fields=['total_students'])
+        self.login(self.chairman)
+
+    def test_remarks_saved_in_one_semester_are_empty_in_the_other(self):
+        response = self.client.post(
+            f'/faculty/{self.faculty.employee_id}/update-remarks/',
+            {
+                'semester': self.semester.id,
+                'overload_hours': '6',
+                'overload_subjects': 'HE 2 BTLED-HE III',
+                'service_credits': '3',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+        first = self.client.get(
+            f'/class-program-data/{self.faculty.employee_id}/'
+            f'?semester={self.semester.id}'
+        ).json()
+        second = self.client.get(
+            f'/class-program-data/{self.faculty.employee_id}/'
+            f'?semester={self.second.id}'
+        ).json()
+
+        self.assertEqual(first['overload_hours'], '6')
+        self.assertEqual(first['overload_subjects'], 'HE 2 BTLED-HE III')
+        self.assertEqual(first['service_credits'], '3')
+        self.assertEqual(second['overload_hours'], '')
+        self.assertEqual(second['overload_subjects'], '')
+        self.assertEqual(second['service_credits'], '')
+
+    def test_remarks_require_a_semester(self):
+        response = self.client.post(
+            f'/faculty/{self.faculty.employee_id}/update-remarks/',
+            {'overload_hours': '6'},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_student_total_is_scoped_to_semester(self):
+        models.ClassSchedule.objects.create(
+            offering=self.offering,
+            room=self.room,
+            day='MONDAY',
+            start_time=datetime.time(8, 0),
+            end_time=datetime.time(9, 0),
+            schedule_type='LECTURE',
+        )
+
+        first = self.client.get(
+            f'/class-program-data/{self.faculty.employee_id}/'
+            f'?semester={self.semester.id}'
+        ).json()
+        second = self.client.get(
+            f'/class-program-data/{self.faculty.employee_id}/'
+            f'?semester={self.second.id}'
+        ).json()
+
+        self.assertEqual(first['total_students'], 25)
+        self.assertEqual(second['total_students'], 0)
+
+    def test_editing_students_targets_the_selected_semester(self):
+        models.SubjectOffering.objects.create(
+            subject=self.subject, semester=self.second,
+        )
+
+        response = self.client.post(
+            f'/faculty/{self.faculty.employee_id}/subject/{self.subject.id}/students/',
+            data={'students': 40, 'semester': self.second.id},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.offering.refresh_from_db()
+        self.assertEqual(self.offering.total_students, 25)
+        self.assertEqual(
+            models.SubjectOffering.objects.get(
+                subject=self.subject, semester=self.second
+            ).total_students,
+            40,
+        )
+
+
 class AllClassProgramsCountTests(BaseDataTestCase):
     def test_total_classes_counts_each_schedule_once(self):
         models.ClassSchedule.objects.create(

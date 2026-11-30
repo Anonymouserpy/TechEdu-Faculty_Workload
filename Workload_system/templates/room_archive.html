@@ -1,0 +1,412 @@
+{% extends 'base_with_sidebar.html' %}
+{% load static %}
+
+{% block title %}Room Archive | Faculty Workload System{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --primary: #1e40af;
+        --primary-hover: #1e3a8a;
+        --primary-soft: #eff6ff;
+        --ink-900: #0f172a;
+        --ink-700: #334155;
+        --ink-500: #64748b;
+        --line: #e2e8f0;
+        --success: #047857;
+        --success-soft: #ecfdf5;
+        --danger: #b91c1c;
+        --danger-soft: #fef2f2;
+
+        --glass-fill-strong: linear-gradient(135deg, rgba(255,255,255,0.70) 0%, rgba(255,255,255,0.42) 100%);
+        --glass-fill-soft: linear-gradient(135deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.18) 100%);
+        --glass-border: rgba(255, 255, 255, 0.55);
+        --glass-border-soft: rgba(255, 255, 255, 0.35);
+        --glass-shadow: 0 8px 32px rgba(31, 38, 135, 0.20);
+        --glass-blur: blur(22px) saturate(180%);
+        --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .main-content {
+        padding: 28px 32px 44px;
+        background:
+            radial-gradient(circle at 10% 0%, rgba(99, 102, 241, 0.28) 0%, transparent 42%),
+            radial-gradient(circle at 92% 4%, rgba(14, 165, 233, 0.22) 0%, transparent 40%),
+            radial-gradient(circle at 82% 94%, rgba(16, 185, 129, 0.20) 0%, transparent 46%),
+            radial-gradient(circle at 8% 88%, rgba(236, 72, 153, 0.14) 0%, transparent 42%),
+            linear-gradient(160deg, #eef2ff 0%, #f8fafc 48%, #ecfeff 100%);
+        background-attachment: fixed;
+        min-height: calc(100vh - 64px);
+    }
+
+    /* ══════════════════════════════════════════════════════════
+       SHARED PAGE HEADER
+       ══════════════════════════════════════════════════════════ */
+    .page-eyebrow {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 10.5px; font-weight: 700;
+        letter-spacing: 1.3px; text-transform: uppercase;
+        color: #1d4ed8;
+        background: rgba(255, 255, 255, 0.62);
+        border: 1px solid rgba(255, 255, 255, 0.75);
+        padding: 5px 12px; border-radius: 999px;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        margin-bottom: 10px;
+        width: fit-content;
+    }
+
+    .page-header {
+        display: flex; justify-content: space-between; align-items: flex-end;
+        margin-bottom: 28px; flex-wrap: wrap; gap: 16px;
+    }
+    .page-header-title { display: flex; flex-direction: column; gap: 4px; }
+    .page-header h1 {
+        font-size: 28px; font-weight: 750;
+        letter-spacing: -0.5px; color: var(--ink-900);
+        margin: 0;
+    }
+    .page-header p {
+        color: #475569; font-size: 13.5px;
+        line-height: 1.55; max-width: 620px;
+        margin: 0;
+    }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+        padding: 9px 18px; border-radius: 10px;
+        border: 1px solid transparent; font-size: 13.5px; font-weight: 600;
+        letter-spacing: 0.1px; cursor: pointer; text-decoration: none;
+        display: inline-flex; align-items: center; gap: 8px;
+        transition: all 0.18s ease; white-space: nowrap;
+    }
+    .btn-primary {
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.98), rgba(29, 78, 216, 0.98));
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        box-shadow:
+            0 6px 18px rgba(37, 99, 235, 0.40),
+            inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-primary:hover {
+        background: linear-gradient(135deg, rgba(29, 78, 216, 1), rgba(30, 58, 138, 1));
+        box-shadow:
+            0 10px 24px rgba(37, 99, 235, 0.50),
+            inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+    .btn-outline {
+        background: var(--glass-fill-soft);
+        color: var(--ink-700);
+        border: 1px solid var(--glass-border-soft);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: var(--glass-inset);
+    }
+    .btn-outline:hover {
+        background: rgba(255, 255, 255, 0.85);
+        border-color: rgba(37, 99, 235, 0.45);
+        color: var(--ink-900);
+    }
+
+    .count-badge {
+        background: var(--glass-fill-soft);
+        color: var(--ink-700);
+        padding: 7px 14px; border-radius: 10px;
+        font-size: 13px; font-weight: 600;
+        border: 1px solid var(--glass-border-soft);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: var(--glass-inset);
+        display: inline-flex; align-items: center; gap: 6px;
+    }
+    .count-badge strong { color: var(--primary); font-weight: 700; }
+
+    /* ══════════════════════════════════════════════════════════
+       GLASS ARCHIVE CARD
+       ══════════════════════════════════════════════════════════ */
+    .archive-card {
+        background: var(--glass-fill-strong);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        padding: 22px 24px 24px;
+        margin: 0 0 24px;
+        box-shadow: var(--glass-shadow), var(--glass-inset);
+    }
+
+    .archive-card h2 {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--ink-900);
+        margin: 0 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .archive-card p.hint {
+        font-size: 13px;
+        color: var(--ink-500);
+        margin: 0 0 18px;
+    }
+
+    .archive-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 13.5px;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--glass-border-soft);
+    }
+
+    .archive-table th {
+        text-align: left;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-500);
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--glass-border-soft);
+        background: rgba(255, 255, 255, 0.38);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+
+    .archive-table td {
+        padding: 12px;
+        border-bottom: 1px solid rgba(226, 232, 240, 0.55);
+        color: var(--ink-700);
+        vertical-align: middle;
+    }
+
+    .archive-table tbody tr {
+        transition: background 0.15s ease;
+    }
+    .archive-table tbody tr:hover {
+        background: rgba(255, 255, 255, 0.35);
+    }
+    .archive-table tbody tr:last-child td { border-bottom: none; }
+
+    .archive-table .room-code {
+        display: inline-block;
+        font-weight: 700;
+        color: var(--ink-900);
+        background: rgba(255, 255, 255, 0.55);
+        border: 1px solid var(--glass-border-soft);
+        border-radius: 8px;
+        padding: 3px 9px;
+        box-shadow: var(--glass-inset);
+    }
+
+    .archive-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+
+    .archive-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 9px;
+        border: 1px solid var(--glass-border-soft);
+        background: var(--glass-fill-soft);
+        color: var(--ink-700);
+        cursor: pointer;
+        text-decoration: none;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: var(--glass-inset);
+        transition: background .15s, border-color .15s, color .15s;
+    }
+
+    .archive-btn:hover {
+        background: rgba(255, 255, 255, 0.85);
+        border-color: rgba(37, 99, 235, 0.35);
+        color: var(--ink-900);
+    }
+
+    .archive-btn.restore {
+        background: rgba(219, 234, 254, 0.55);
+        border-color: rgba(147, 197, 253, 0.65);
+        color: var(--primary);
+    }
+
+    .archive-btn.restore:hover {
+        background: rgba(191, 219, 254, 0.80);
+        border-color: rgba(59, 130, 246, 0.55);
+        color: var(--primary-hover);
+    }
+
+    .archive-btn.danger {
+        background: rgba(254, 226, 226, 0.55);
+        border-color: rgba(252, 165, 165, 0.65);
+        color: var(--danger);
+    }
+
+    .archive-btn.danger:hover {
+        background: rgba(254, 202, 202, 0.85);
+        border-color: rgba(239, 68, 68, 0.55);
+        color: #991b1b;
+    }
+
+    .archive-empty {
+        text-align: center;
+        padding: 48px 20px;
+        color: var(--ink-500);
+    }
+
+    .archive-empty i {
+        font-size: 28px;
+        color: #94a3b8;
+        margin-bottom: 10px;
+        display: block;
+    }
+
+    .archive-empty h4 {
+        margin: 0 0 6px;
+        color: var(--ink-700);
+        font-size: 15px;
+    }
+
+    @media (max-width: 760px) {
+        .main-content { padding: 16px; }
+        .page-header h1 { font-size: 23px; }
+        .archive-card { padding: 16px; }
+        .archive-table { display: block; overflow-x: auto; white-space: nowrap; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-header">
+        <div class="page-header-title">
+            <span class="page-eyebrow">🗄️ Facilities</span>
+            <h1>Room Archive</h1>
+            <p>Rooms moved to the archive. Restore a room to make it active again, or delete it permanently.</p>
+        </div>
+        <div class="header-actions">
+            <span class="count-badge"><strong>{{ archived_count }}</strong> Archived</span>
+            <a href="{% url 'room_list' %}" class="btn btn-outline">
+                <i class="fas fa-arrow-left"></i> Back to Rooms
+            </a>
+        </div>
+    </div>
+
+    <div class="archive-card">
+        <h2><i class="fas fa-box-archive"></i> Archived Rooms</h2>
+        <p class="hint">Archived rooms are hidden from the room list, utilization and every room picker. Restoring a room brings it back with its existing schedules.</p>
+
+        {% if archived_rooms %}
+            <table class="archive-table">
+                <thead>
+                    <tr>
+                        <th>Room Code</th>
+                        <th>Room Name</th>
+                        <th>Building</th>
+                        <th>Floor</th>
+                        <th>Program</th>
+                        <th>Archived At</th>
+                        <th>Archived By</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for room in archived_rooms %}
+                    <tr id="archive-row-{{ room.id }}">
+                        <td><span class="room-code">{{ room.room_code }}</span></td>
+                        <td>{{ room.room_name }}</td>
+                        <td>{{ room.building_name }}</td>
+                        <td>{{ room.floor_number }}</td>
+                        <td>{{ room.get_program_display }}</td>
+                        <td>{{ room.deleted_at|date:"M j, Y g:i A"|default:"—" }}</td>
+                        <td>{{ room.deleted_by.full_name|default:"—" }}</td>
+                        <td>
+                            <div class="archive-actions">
+                                <button type="button" class="archive-btn restore"
+                                        onclick="restoreRoom({{ room.id }}, '{{ room.room_code|escapejs }}')">
+                                    <i class="fas fa-rotate-left"></i> Restore
+                                </button>
+                                <button type="button" class="archive-btn danger"
+                                        onclick="deletePermanently({{ room.id }}, '{{ room.room_code|escapejs }}')">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="archive-empty">
+                <i class="fas fa-box-open"></i>
+                <h4>No archived rooms</h4>
+                <p>Rooms you move to the archive will show up here.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    const ARCHIVE_CSRF = '{{ csrf_token }}';
+
+    function updateArchivedCount(delta) {
+        const badge = document.querySelector('.count-badge strong');
+        if (!badge) return;
+        const n = parseInt(badge.textContent, 10) || 0;
+        badge.textContent = Math.max(0, n + delta);
+    }
+
+    function postRoomAction(url) {
+        return fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': ARCHIVE_CSRF,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: 'csrfmiddlewaretoken=' + encodeURIComponent(ARCHIVE_CSRF),
+        }).then(r => r.json().then(d => ({ ok: r.ok, d })));
+    }
+
+    function restoreRoom(roomId, roomCode) {
+        if (!confirm(`Restore room "${roomCode}"?`)) return;
+
+        postRoomAction(`/room/${roomId}/restore/`)
+            .then(({ ok, d }) => {
+                if (d.success) {
+                    document.getElementById(`archive-row-${roomId}`)?.remove();
+                    updateArchivedCount(-1);
+                    alert(d.message || 'Room restored successfully.');
+                } else {
+                    alert(d.error || 'Failed to restore room.');
+                }
+            })
+            .catch(err => alert('Network error: ' + err));
+    }
+
+    function deletePermanently(roomId, roomCode) {
+        if (!confirm(
+            `Permanently delete room "${roomCode}"?\n\n` +
+            `This removes the room and any schedules still linked to it. This cannot be undone.`
+        )) return;
+
+        postRoomAction(`/room/${roomId}/permanent-delete/`)
+            .then(({ ok, d }) => {
+                if (d.success) {
+                    document.getElementById(`archive-row-${roomId}`)?.remove();
+                    updateArchivedCount(-1);
+                    alert(d.message || 'Room permanently deleted.');
+                } else {
+                    alert(d.error || 'Failed to delete room.');
+                }
+            })
+            .catch(err => alert('Network error: ' + err));
+    }
+</script>
+{% endblock %}

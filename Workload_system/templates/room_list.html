@@ -2024,6 +2024,9 @@
                 <a href="{% url 'utilization' %}" class="btn btn-outline">
                     <i class="fas fa-chart-bar"></i> Utilization
                 </a>
+                <a href="{% url 'room_archive' %}" class="btn btn-outline">
+                    <i class="fas fa-box-archive"></i> Archive
+                </a>
             {% endif %}
         </div>
     </div>
@@ -2132,9 +2135,9 @@
                         </a>
                         {% if faculty.is_chairman %}
                             <a href="#" class="action-btn delete"
-                            title="Delete room"
+                            title="Move room to archive"
                             onclick="deleteRoom({{ room.id }}, '{{ room.room_code|escapejs }}', '{{ room.room_name|escapejs }}'); return false;">
-                            <i class="fas fa-trash"></i>Delete
+                            <i class="fas fa-box-archive"></i>Archive
                             </a>
                         {% endif %}
                     </div>
@@ -3122,9 +3125,9 @@
         if (!IS_CHAIRMAN) return;
 
         const confirmed = confirm(
-            `Delete room "${roomName}" (${roomCode})?\n\n` +
-            `This will also remove any schedules assigned to this room. ` +
-            `This action cannot be undone.`
+            `Move room "${roomName}" (${roomCode}) to the archive?\n\n` +
+            `The room will be hidden from the room list and can be restored ` +
+            `from the Archive page later.`
         );
         if (!confirmed) return;
 
@@ -3155,9 +3158,9 @@
                 }
 
                 filterRooms();
-                showToast(d.message || 'Room deleted successfully.', 'success');
+                showToast(d.message || 'Room moved to the archive.', 'success');
             } else {
-                showToast(d.error || 'Failed to delete room.', 'warning');
+                showToast(d.error || 'Failed to archive room.', 'warning');
             }
         })
         .catch(err => showToast('Network error: ' + err, 'warning'));
@@ -3443,8 +3446,6 @@
                     const color = colorMap[sched.subject] || 'color-0';
                     const rawType = (sched.schedule_type || sched.type || 'LECTURE').toUpperCase();
                     const isLab   = rawType === 'LAB' || rawType === 'LABORATORY';
-                    const typeLabel = isLab ? 'LAB' : 'LEC';
-                    const typeClass = isLab ? 'lab' : 'lecture';
                     const editableAttr = IS_CHAIRMAN
                         ? `data-schedule-id="${sched.schedule_id}" data-editable="1" onclick="openSchedEditModal(this)"`
                         : '';
@@ -3453,10 +3454,9 @@
                     html += `
                         <td rowspan="${span}" class="${color} ${editableClass}" ${editableAttr}>
                             <div class="cell-block">
-                                <div class="subj">${sched.subject}</div>
+                                <div class="subj">${sched.subject}${isLab ? ' (L)' : ''}</div>
                                 <div class="section">${sched.section}</div>
                                 <div class="faculty">${sched.faculty}</div>
-                                <span class="sched-type ${typeClass}">${typeLabel}</span>
                             </div>
                         </td>`;
                 }
@@ -4106,15 +4106,17 @@
         }
 
         if (!sched) {
-            const subj    = cellEl.querySelector('.subj')?.textContent || '';
+            const subjTxt = cellEl.querySelector('.subj')?.textContent || '';
             const section = cellEl.querySelector('.section')?.textContent || '';
             const faculty = cellEl.querySelector('.faculty')?.textContent || '';
-            const typeTxt = cellEl.querySelector('.sched-type')?.textContent || 'LEC';
+            // Lab slots are marked with a trailing " (L)"; strip it from the
+            // subject code and use it to recover the schedule type.
+            const isLab = /\s*\(L\)\s*$/.test(subjTxt);
             sched = {
-                subject: subj,
+                subject: subjTxt.replace(/\s*\(L\)\s*$/, ''),
                 section: section,
                 faculty: faculty,
-                schedule_type: typeTxt === 'LAB' ? 'LAB' : 'LECTURE',
+                schedule_type: isLab ? 'LAB' : 'LECTURE',
                 day: '',
                 time: '',
             };
@@ -4458,8 +4460,8 @@
             const delBtn = document.createElement('a');
             delBtn.href = '#';
             delBtn.className = 'action-btn delete';
-            delBtn.title = 'Delete room';
-            delBtn.innerHTML = '<i class="fas fa-trash"></i>Delete';
+            delBtn.title = 'Move room to archive';
+            delBtn.innerHTML = '<i class="fas fa-box-archive"></i>Archive';
             delBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 deleteRoom(room.id, room.room_code, room.room_name);
@@ -4814,12 +4816,9 @@
                 tableHtml += `
                     <td class="acp-cell has-sched${labClass}" rowspan="${span}">
                         <div class="acp-cell-block${isLab ? ' lab' : ''}">
-                            <span class="acp-subj">${escapeHtml(sched.subject_code || '')}</span>
+                            <span class="acp-subj">${escapeHtml(sched.subject_code || '')}${isLab ? ' (L)' : ''}</span>
                             <span class="acp-desc">${escapeHtml((sched.subject_description || '').substring(0, 22))}</span>
-                            <span class="acp-section">${escapeHtml(sched.section_display || '')}</span>
-                            <span class="acp-type ${isLab ? 'lab' : 'lec'}">
-                                ${isLab ? 'LAB' : 'LEC'}
-                            </span>
+                            <span class="acp-section">${escapeHtml(sched.section_short_abbr || sched.section_display || '')}</span>
                             <span class="acp-room">🏫 ${escapeHtml(sched.room || '')}</span>
                         </div>
                     </td>

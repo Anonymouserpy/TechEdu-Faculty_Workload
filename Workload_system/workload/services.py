@@ -45,6 +45,7 @@ def _schedule_info(schedule, faculty):
         'subject_description': subj.subject_description if subj else '',
         'section_display': subj.get_subject_display() if subj else '',
         'section_short': subj.section_display if subj else '',
+        'section_short_abbr': subj.section_short_abbr if subj else '',
         'room': schedule.room.room_code if schedule.room else '',
         'room_id': schedule.room.id if schedule.room else None,
         'subject_id': subj.id if subj else None,
@@ -197,6 +198,12 @@ def build_workload(faculty_subjects, semester):
         if semester is not None:
             sched_qs = sched_qs.filter(offering__semester=semester)
 
+        offering = None
+        if semester is not None:
+            offering = models.SubjectOffering.objects.filter(
+                subject=subject, semester=semester, is_active=True,
+            ).first()
+
         subject_schedules = list(sched_qs)
         lec_hours = sum(
             sch.duration_hours() for sch in subject_schedules
@@ -213,8 +220,10 @@ def build_workload(faculty_subjects, semester):
         effective_lab_hours = round(
             lab_hours * getattr(subject, 'LAB_HOUR_MULTIPLIER', 0.7), 1
         )
-        students = subject.total_students or 0
+        # Student counts live on the offering, i.e. per semester.
+        students = offering.total_students if offering else 0
         weighted_hours = round(lec_hours + (lab_hours * 0.7), 2)
+        raw_hours = round(lec_hours + lab_hours, 1)
 
         total_lec += lec_hours
         total_lab += effective_lab_hours
@@ -224,6 +233,7 @@ def build_workload(faculty_subjects, semester):
 
         rows.append({
             'subject_id': subject.id,
+            'offering_id': offering.id if offering else None,
             'subject_code': subject.subject_code,
             'subject_description': subject.subject_description,
             'section_display': subject.get_subject_display(),
@@ -232,6 +242,7 @@ def build_workload(faculty_subjects, semester):
             'lab_hours_effective': effective_lab_hours,
             'students': students,
             'schedule_count': schedule_count,
+            'raw_hours': raw_hours,
             'weighted_hours': weighted_hours,
         })
 
@@ -240,6 +251,7 @@ def build_workload(faculty_subjects, semester):
         'total_lec': round(total_lec, 1),
         'total_lab': round(total_lab, 1),
         'total_lab_raw': round(total_lab_raw, 1),
+        'total_raw': round(total_lec + total_lab_raw, 1),
         'total_weighted': round(total_weighted, 1),
         'total_students': total_students,
         'no_preparations': len({
@@ -296,6 +308,7 @@ def build_class_program_payload(faculty, semester):
         'total_lec': workload['total_lec'],
         'total_lab': workload['total_lab'],
         'total_lab_raw': workload['total_lab_raw'],
+        'total_raw': workload['total_raw'],
         'total_weighted': workload['total_weighted'],
         'total_students': workload['total_students'],
         'no_preparations': workload['no_preparations'],
@@ -308,6 +321,9 @@ def build_class_program_payload(faculty, semester):
         'desig_hours_total': desig_hours_total,
         'grand_total_hours': round(
             workload['total_weighted'] + other_hours_total + desig_hours_total, 1
+        ),
+        'grand_total_raw': round(
+            workload['total_raw'] + other_hours_total + desig_hours_total, 1
         ),
         'actions': actions,
     }

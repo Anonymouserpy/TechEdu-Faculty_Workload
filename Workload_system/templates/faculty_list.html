@@ -28,8 +28,7 @@
         padding: 28px 32px 44px;
         min-height: 100vh;
         position: relative;
-        /* NOTE: no `isolation`/`z-index` here — it would trap the fixed modal
-           overlays in this stacking context, painting them behind the sidebar. */
+        overflow-x: hidden;
         background:
             radial-gradient(circle at 10% 0%, rgba(99, 102, 241, 0.28) 0%, transparent 42%),
             radial-gradient(circle at 92% 4%, rgba(14, 165, 233, 0.22) 0%, transparent 40%),
@@ -261,8 +260,50 @@
         background: rgba(255, 255, 255, 0.12);
     }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+
+    /* Fixed layout keeps the directory inside its card: columns shrink and
+       long text truncates instead of forcing a horizontal scrollbar. */
+    #facultyTable { table-layout: fixed; }
+    #facultyTable th:nth-child(1) { width: 22%; }
+    #facultyTable th:nth-child(2) { width: 8%; }
+    #facultyTable th:nth-child(3) { width: 14%; }
+    #facultyTable th:nth-child(4) { width: 17%; }
+    #facultyTable th:nth-child(5) { width: 11%; }
+    #facultyTable th:nth-child(6) { width: 10%; }
+    #facultyTable th:nth-child(7) { width: 18%; }
+
+    #facultyTable td { overflow: hidden; }
+    #facultyTable .cell-main,
+    #facultyTable .cell-sub,
+    #facultyTable .faculty-name,
+    #facultyTable .faculty-id {
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Actions stay visible even if the table has to scroll on small screens. */
+    /* Same glass tone as the other columns, so the pinned Actions column does
+       not stand out as a differently coloured strip. */
+    #facultyTable thead th:last-child {
+        position: sticky; right: 0; z-index: 1;
+        background: rgba(255, 255, 255, 0.42);
+        backdrop-filter: blur(16px) saturate(170%);
+        -webkit-backdrop-filter: blur(16px) saturate(170%);
+        box-shadow: -10px 0 16px -12px rgba(15, 23, 42, 0.35);
+    }
+    #facultyTable tbody td:last-child {
+        position: sticky; right: 0; z-index: 1;
+        /* Paint nothing at all so the exact same sky-blue glass shows through
+           as the Status cell. No backdrop-filter here: Chrome can turn that
+           into an opaque white layer when its backdrop is unavailable. */
+        background: transparent;
+        box-shadow: -10px 0 16px -12px rgba(15, 23, 42, 0.35);
+    }
+    #facultyTable tbody tr:hover td:last-child {
+        background: rgba(255, 255, 255, 0.60);
+    }
+
     table thead th {
-        text-align: left; padding: 12px 16px; font-weight: 700;
+        text-align: left; padding: 11px 12px; font-weight: 700;
         color: var(--text-muted);
         border-bottom: 1px solid rgba(255, 255, 255, 0.45);
         font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px;
@@ -273,7 +314,7 @@
         white-space: nowrap;
     }
     table tbody td {
-        padding: 13px 16px;
+        padding: 11px 12px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.35);
         color: var(--text-primary); vertical-align: middle;
     }
@@ -304,14 +345,15 @@
             inset 0 1px 0 rgba(255, 255, 255, 0.45);
         border: 1.5px solid rgba(255, 255, 255, 0.75);
     }
-    .faculty-cell { display: flex; align-items: center; gap: 11px; }
+    .faculty-cell { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .faculty-cell > div:last-child { min-width: 0; overflow: hidden; }
     .faculty-cell .faculty-name { font-weight: 600; color: var(--text-primary); }
     .faculty-cell .faculty-id   { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
 
     /* ─── STATUS BADGES ──────────────────────────── */
     .status-badge {
-        padding: 4px 12px; border-radius: 12px;
-        font-size: 11.5px; font-weight: 600; display: inline-block;
+        padding: 3px 10px; border-radius: 12px;
+        font-size: 11px; font-weight: 600; display: inline-block;
         white-space: nowrap;
         border: 1px solid transparent;
         backdrop-filter: blur(6px);
@@ -326,41 +368,86 @@
 
     /* ─── ACTION BUTTONS ────────────────────────── */
     .row-actions {
-        display: inline-flex; gap: 6px; align-items: center;
+        display: inline-flex; gap: 4px; align-items: center;
+        flex-wrap: nowrap; justify-content: flex-end; width: 100%;
     }
     .action-btn {
-        padding: 6px 11px; border-radius: 8px; border: 1px solid transparent;
-        font-size: 11.5px; font-weight: 600; cursor: pointer;
-        text-decoration: none; transition: all 0.15s;
+        padding: 6px 9px; border-radius: 9px;
+        border: 1px solid rgba(255, 255, 255, 0.75);
+        font-size: 12px; line-height: 1; cursor: pointer;
+        text-decoration: none; transition: all 0.18s ease;
         display: inline-flex; align-items: center; gap: 4px;
         white-space: nowrap;
-        backdrop-filter: blur(6px);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        /* Frosted sheen on top of a colour tint, so the glass reads even when
+           the row behind it is bright. */
+        background: linear-gradient(150deg,
+            rgba(255, 255, 255, 0.60) 0%,
+            rgba(255, 255, 255, 0.14) 52%,
+            rgba(255, 255, 255, 0.04) 100%);
+        backdrop-filter: blur(10px) saturate(170%);
+        -webkit-backdrop-filter: blur(10px) saturate(170%);
+        box-shadow:
+            0 4px 12px rgba(15, 23, 42, 0.14),
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            inset 0 -1px 2px rgba(15, 23, 42, 0.08);
     }
+    .action-btn:hover {
+        transform: translateY(-1px);
+        box-shadow:
+            0 8px 18px rgba(15, 23, 42, 0.20),
+            inset 0 1px 0 rgba(255, 255, 255, 1),
+            inset 0 -1px 2px rgba(15, 23, 42, 0.10);
+    }
+    .action-btn:active { transform: translateY(0); }
+
     .action-btn.edit {
-        background: rgba(239, 246, 255, 0.9);
-        color: #1e40af;
-        border-color: rgba(191, 219, 254, 0.9);
+        color: #1d4ed8;
+        border-color: rgba(191, 219, 254, 0.95);
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 255, 255, 0.04) 100%),
+            linear-gradient(135deg, rgba(37, 99, 235, 0.32) 0%, rgba(96, 165, 250, 0.14) 100%);
     }
-    .action-btn.edit:hover { background: rgba(219, 234, 254, 1); }
+    .action-btn.edit:hover {
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.10) 52%, rgba(255, 255, 255, 0.03) 100%),
+            linear-gradient(135deg, rgba(37, 99, 235, 0.46) 0%, rgba(96, 165, 250, 0.24) 100%);
+    }
     .action-btn.toggle {
-        background: rgba(255, 251, 235, 0.9);
         color: #b45309;
-        border-color: rgba(253, 230, 138, 0.9);
+        border-color: rgba(253, 230, 138, 0.95);
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 255, 255, 0.04) 100%),
+            linear-gradient(135deg, rgba(217, 119, 6, 0.30) 0%, rgba(245, 158, 11, 0.13) 100%);
     }
-    .action-btn.toggle:hover { background: rgba(253, 230, 138, 1); }
+    .action-btn.toggle:hover {
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.10) 52%, rgba(255, 255, 255, 0.03) 100%),
+            linear-gradient(135deg, rgba(217, 119, 6, 0.44) 0%, rgba(245, 158, 11, 0.22) 100%);
+    }
     .action-btn.toggle.activate {
-        background: rgba(236, 253, 245, 0.9);
-        color: #065f46;
-        border-color: rgba(167, 243, 208, 0.9);
+        color: #047857;
+        border-color: rgba(167, 243, 208, 0.95);
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 255, 255, 0.04) 100%),
+            linear-gradient(135deg, rgba(5, 150, 105, 0.30) 0%, rgba(16, 185, 129, 0.13) 100%);
     }
-    .action-btn.toggle.activate:hover { background: rgba(167, 243, 208, 1); }
+    .action-btn.toggle.activate:hover {
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.10) 52%, rgba(255, 255, 255, 0.03) 100%),
+            linear-gradient(135deg, rgba(5, 150, 105, 0.44) 0%, rgba(16, 185, 129, 0.22) 100%);
+    }
     .action-btn.delete {
-        background: rgba(254, 242, 242, 0.9);
         color: #b91c1c;
-        border-color: rgba(254, 202, 202, 0.9);
+        border-color: rgba(254, 202, 202, 0.95);
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 255, 255, 0.04) 100%),
+            linear-gradient(135deg, rgba(220, 38, 38, 0.28) 0%, rgba(239, 68, 68, 0.12) 100%);
     }
-    .action-btn.delete:hover { background: rgba(254, 202, 202, 1); }
+    .action-btn.delete:hover {
+        background:
+            linear-gradient(150deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.10) 52%, rgba(255, 255, 255, 0.03) 100%),
+            linear-gradient(135deg, rgba(220, 38, 38, 0.42) 0%, rgba(239, 68, 68, 0.22) 100%);
+    }
     .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* ─── EMPTY STATE ───────────────────────────── */
@@ -431,6 +518,7 @@
         padding: 20px;
         opacity: 0; visibility: hidden;
         transition: opacity 0.22s ease, visibility 0.22s ease;
+        overflow-y: auto;
     }
     .fac-modal-overlay { z-index: 1200; }
     .edit-modal-overlay { z-index: 1400; }
@@ -454,6 +542,7 @@
         transform: translateY(20px) scale(0.98);
         transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         overflow: hidden;
+        margin: auto;
     }
     .fac-modal { max-width: 900px; max-height: 90vh; }
     .edit-modal { max-width: 560px; max-height: 90vh; }
@@ -480,6 +569,27 @@
     .fac-modal-header .f-emp-id {
         font-size: 12.5px; color: var(--text-muted);
     }
+    .fac-semester-tabs {
+        display: inline-flex; gap: 4px; margin-top: 9px; padding: 3px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.45);
+        border: 1px solid var(--glass-border-soft);
+        box-shadow: var(--glass-inset);
+        backdrop-filter: blur(8px);
+    }
+    .fac-semester-tab {
+        padding: 5px 12px; border-radius: 7px; border: none;
+        background: transparent; font-family: inherit;
+        font-size: 11.5px; font-weight: 600; color: var(--text-muted);
+        cursor: pointer; white-space: nowrap;
+        transition: background 0.15s, color 0.15s;
+    }
+    .fac-semester-tab:hover { background: rgba(255, 255, 255, 0.75); color: var(--text-primary); }
+    .fac-semester-tab.active {
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.98), rgba(29, 78, 216, 0.98));
+        color: #fff;
+        box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
     .edit-modal-header h2 {
         margin: 3px 0 0; font-size: 17px; font-weight: 700;
         color: var(--text-primary); display: flex; align-items: center; gap: 8px;
@@ -498,7 +608,8 @@
 
     .fac-modal-body,
     .edit-modal-body {
-        flex: 1 1 auto; overflow-y: auto;
+        flex: 1 1 auto;
+        overflow-y: auto;
         padding: 22px 26px;
         min-height: 0;
     }
@@ -711,12 +822,112 @@
             var(--glass-inset-strong);
     }
 
+    /* HIDE NATIVE SELECT TO USE CUSTOM */
     select.form-control {
-        cursor: pointer; appearance: none;
+        display: none; /* Hide the original select */
+    }
+
+    /* ─── CUSTOM DROPDOWN ─── */
+    .custom-select-wrapper {
+        position: relative;
+        width: 100%;
+        font-family: inherit;
+        font-size: 13.5px;
+    }
+    .custom-select-trigger {
+        width: 100%;
+        padding: 10px 14px;
+        border: 1px solid var(--glass-border-soft);
+        border-radius: 10px;
+        color: var(--text-primary);
+        background: var(--glass-fill-soft);
+        backdrop-filter: blur(10px);
+        box-shadow: var(--glass-inset);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+        box-sizing: border-box;
+        text-align: left;
+    }
+    .custom-select-trigger:after {
+        content: '';
+        width: 12px; height: 12px;
         background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
-        background-position: right 12px center;
-        padding-right: 36px;
+        background-position: center;
+        transition: transform 0.2s;
+    }
+    .custom-select-wrapper.open .custom-select-trigger:after {
+        transform: rotate(180deg);
+    }
+    .custom-select-wrapper.open .custom-select-trigger {
+        border-color: var(--accent);
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow:
+            0 0 0 3px rgba(37, 99, 235, 0.22),
+            var(--glass-inset-strong);
+    }
+    
+    .custom-options {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        margin-top: 6px;
+        background: var(--glass-fill-strong);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border);
+        border-radius: 10px;
+        box-shadow: var(--glass-shadow-lg), var(--glass-inset-strong);
+        z-index: 100;
+        max-height: 200px; /* Limits height to ensure it fits on screen */
+        overflow-y: auto;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-10px);
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .custom-select-wrapper.open .custom-options {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+    }
+    
+    /* Drop-up if near bottom of screen */
+    .custom-select-wrapper.drop-up .custom-options {
+        top: auto;
+        bottom: 100%;
+        margin-top: 0;
+        margin-bottom: 6px;
+        transform: translateY(10px);
+    }
+    .custom-select-wrapper.open.drop-up .custom-options {
+        transform: translateY(0);
+    }
+
+    .custom-options::-webkit-scrollbar { width: 8px; }
+    .custom-options::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.6);
+        border-radius: 8px;
+        border: 2px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .custom-option {
+        padding: 10px 14px;
+        color: var(--text-primary);
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+    .custom-option:hover {
+        background: rgba(255, 255, 255, 0.8);
+    }
+    .custom-option.selected {
+        background: rgba(37, 99, 235, 0.15);
+        font-weight: 600;
+        color: var(--accent-deep);
     }
 
     /* ─── TOGGLE SWITCH ─── */
@@ -779,6 +990,7 @@
         overflow: hidden;
         padding: 26px;
         text-align: center;
+        margin: auto;
     }
     .confirm-modal-overlay.open .confirm-modal { transform: translateY(0) scale(1); }
 
@@ -858,6 +1070,28 @@
     .card { animation-delay: 0.05s; }
     @media (prefers-reduced-motion: reduce) {
         .page-header, .card { animation: none; }
+    }
+
+    /* Narrower desktops: drop the duplicated Employee ID column (it is also
+       shown under the faculty name) so the remaining columns stay readable. */
+    @media (max-width: 1500px) {
+        #facultyTable th:nth-child(2),
+        #facultyTable td:nth-child(2) { display: none; }
+        #facultyTable th:nth-child(1) { width: 23%; }
+        #facultyTable th:nth-child(3) { width: 15%; }
+        #facultyTable th:nth-child(4) { width: 17%; }
+        #facultyTable th:nth-child(5) { width: 13%; }
+        #facultyTable th:nth-child(6) { width: 12%; }
+        #facultyTable th:nth-child(7) { width: 20%; }
+    }
+
+    @media (max-width: 1200px) {
+        #facultyTable { table-layout: auto; min-width: 760px; }
+        /* Only once the table actually scrolls does the pinned column need a
+           backing to hide the cells sliding underneath it. */
+        #facultyTable tbody td:last-child {
+            background: rgba(236, 242, 255, 0.94);
+        }
     }
 
     @media (max-width: 640px) {
@@ -992,30 +1226,30 @@
                             <td onclick="event.stopPropagation();" style="text-align:right;">
                                 <div class="row-actions">
                                     <button type="button" class="action-btn edit"
-                                            title="Edit faculty"
+                                            title="Edit faculty" aria-label="Edit faculty"
                                             onclick="openEditFacultyModal('{{ member.employee_id }}')">
-                                        ✏️ Edit
+                                        ✏️
                                     </button>
 
                                     {% if not member.is_chairman %}
                                         {% if member.is_active %}
                                             <button type="button" class="action-btn toggle"
-                                                    title="Deactivate faculty"
+                                                    title="Deactivate faculty" aria-label="Deactivate faculty"
                                                     onclick="toggleFacultyStatus('{{ member.employee_id }}', '{{ member.full_name|escapejs }}', false)">
-                                                🔒 Deactivate
+                                                🔒
                                             </button>
                                         {% else %}
                                             <button type="button" class="action-btn toggle activate"
-                                                    title="Activate faculty"
+                                                    title="Activate faculty" aria-label="Activate faculty"
                                                     onclick="toggleFacultyStatus('{{ member.employee_id }}', '{{ member.full_name|escapejs }}', true)">
-                                                🔓 Activate
+                                                🔓
                                             </button>
                                         {% endif %}
                                     {% endif %}
 
                                     {% if not member.is_chairman %}
                                         <button type="button" class="action-btn delete"
-                                                title="Delete faculty"
+                                                title="Delete faculty" aria-label="Delete faculty"
                                                 onclick="openDeleteConfirm('{{ member.employee_id }}', '{{ member.full_name|escapejs }}')">
                                             🗑️
                                         </button>
@@ -1091,6 +1325,7 @@
                     <span class="f-eyebrow">Faculty Profile</span>
                     <h2 id="facModalTitle">Faculty Name</h2>
                     <div class="f-emp-id">Employee ID: <span id="facModalEmpId">—</span></div>
+                    <div id="facSemesterPicker"></div>
                 </div>
                 <button type="button" class="fac-close" onclick="closeFacultyModal()" title="Close">✕</button>
             </div>
@@ -1140,7 +1375,28 @@
 
                     <div class="form-group full">
                         <label class="form-label" for="edit_academic_rank">Academic Rank</label>
-                        <input type="text" id="edit_academic_rank" class="form-control" placeholder="e.g. Instructor I (leave blank if not set)">
+                        <select id="edit_academic_rank" class="form-control">
+                            <option value="">Leave blank if not set</option>
+                            <option value="Instructor I">Instructor I</option>
+                            <option value="Instructor II">Instructor II</option>
+                            <option value="Instructor III">Instructor III</option>
+                            <option value="Assistant Professor I">Assistant Professor I</option>
+                            <option value="Assistant Professor II">Assistant Professor II</option>
+                            <option value="Assistant Professor III">Assistant Professor III</option>
+                            <option value="Assistant Professor IV">Assistant Professor IV</option>
+                            <option value="Associate Professor I">Associate Professor I</option>
+                            <option value="Associate Professor II">Associate Professor II</option>
+                            <option value="Associate Professor III">Associate Professor III</option>
+                            <option value="Associate Professor IV">Associate Professor IV</option>
+                            <option value="Associate Professor V">Associate Professor V</option>
+                            <option value="Professor I">Professor I</option>
+                            <option value="Professor II">Professor II</option>
+                            <option value="Professor III">Professor III</option>
+                            <option value="Professor IV">Professor IV</option>
+                            <option value="Professor V">Professor V</option>
+                            <option value="Professor VI">Professor VI</option>
+                            <option value="College / University Professor">College / University Professor</option>
+                        </select>
                     </div>
 
                     <div class="form-group full">
@@ -1221,7 +1477,28 @@
 
                     <div class="form-group full">
                         <label class="form-label" for="add_academic_rank">Academic Rank</label>
-                        <input type="text" id="add_academic_rank" class="form-control" placeholder="e.g. Instructor I (leave blank if not set)">
+                        <select id="add_academic_rank" class="form-control">
+                            <option value="">Leave blank if not set</option>
+                            <option value="Instructor I">Instructor I</option>
+                            <option value="Instructor II">Instructor II</option>
+                            <option value="Instructor III">Instructor III</option>
+                            <option value="Assistant Professor I">Assistant Professor I</option>
+                            <option value="Assistant Professor II">Assistant Professor II</option>
+                            <option value="Assistant Professor III">Assistant Professor III</option>
+                            <option value="Assistant Professor IV">Assistant Professor IV</option>
+                            <option value="Associate Professor I">Associate Professor I</option>
+                            <option value="Associate Professor II">Associate Professor II</option>
+                            <option value="Associate Professor III">Associate Professor III</option>
+                            <option value="Associate Professor IV">Associate Professor IV</option>
+                            <option value="Associate Professor V">Associate Professor V</option>
+                            <option value="Professor I">Professor I</option>
+                            <option value="Professor II">Professor II</option>
+                            <option value="Professor III">Professor III</option>
+                            <option value="Professor IV">Professor IV</option>
+                            <option value="Professor V">Professor V</option>
+                            <option value="Professor VI">Professor VI</option>
+                            <option value="College / University Professor">College / University Professor</option>
+                        </select>
                     </div>
 
                     <div class="form-group full">
@@ -1336,18 +1613,118 @@
     }
 
     /* ============================================================
+       CUSTOM SELECT (Fixes clipping on screen bottom)
+       ============================================================ */
+    function setupCustomSelects() {
+        document.querySelectorAll('select.form-control').forEach(select => {
+            if (select.dataset.customized) return;
+            select.dataset.customized = 'true';
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'custom-select-wrapper';
+            
+            const trigger = document.createElement('div');
+            trigger.className = 'custom-select-trigger';
+            trigger.textContent = select.options[select.selectedIndex]?.text || '';
+            
+            const optionsContainer = document.createElement('div');
+            optionsContainer.className = 'custom-options';
+
+            const updateOptions = () => {
+                optionsContainer.innerHTML = '';
+                Array.from(select.options).forEach((opt, index) => {
+                    const optDiv = document.createElement('div');
+                    optDiv.className = 'custom-option' + (index === select.selectedIndex ? ' selected' : '');
+                    optDiv.textContent = opt.text;
+                    optDiv.dataset.value = opt.value;
+                    
+                    optDiv.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        select.selectedIndex = index;
+                        trigger.textContent = opt.text;
+                        wrapper.classList.remove('open');
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                        // Update selected class
+                        Array.from(optionsContainer.children).forEach(c => c.classList.remove('selected'));
+                        optDiv.classList.add('selected');
+                    });
+                    optionsContainer.appendChild(optDiv);
+                });
+            };
+
+            updateOptions();
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // Close other selects
+                document.querySelectorAll('.custom-select-wrapper.open').forEach(w => {
+                    if (w !== wrapper) w.classList.remove('open');
+                });
+                
+                wrapper.classList.toggle('open');
+
+                // Detect space for drop-up
+                if (wrapper.classList.contains('open')) {
+                    const rect = wrapper.getBoundingClientRect();
+                    const spaceBelow = window.innerHeight - rect.bottom;
+                    if (spaceBelow < 220) { // Not enough space below, drop up
+                        wrapper.classList.add('drop-up');
+                    } else {
+                        wrapper.classList.remove('drop-up');
+                    }
+                }
+            });
+
+            // Sync state if native select changes programmatically (e.g. openEditFacultyModal)
+            select.addEventListener('change', () => {
+                trigger.textContent = select.options[select.selectedIndex]?.text || '';
+                Array.from(optionsContainer.children).forEach((c, i) => {
+                    c.classList.toggle('selected', i === select.selectedIndex);
+                });
+            });
+
+            // Insert custom elements
+            select.parentNode.insertBefore(wrapper, select);
+            wrapper.appendChild(select);
+            wrapper.appendChild(trigger);
+            wrapper.appendChild(optionsContainer);
+        });
+
+        // Close on outside click
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.custom-select-wrapper.open').forEach(w => w.classList.remove('open'));
+        });
+    }
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', setupCustomSelects);
+
+    /* ============================================================
        FACULTY DETAIL MODAL
        ============================================================ */
     const facCache = {};
+    let currentFacultyId = null;
 
     function openFacultyModal(employeeId) {
         const modal = document.getElementById('facultyDetailModal');
-        const body  = document.getElementById('facModalBody');
         const title = document.getElementById('facModalTitle');
         const empId = document.getElementById('facModalEmpId');
 
+        currentFacultyId = employeeId;
         title.textContent = 'Loading...';
         empId.textContent = employeeId;
+        document.getElementById('facSemesterPicker').innerHTML = '';
+
+        modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+
+        loadFacultyDetail(employeeId, null);
+    }
+
+    function loadFacultyDetail(employeeId, semesterId) {
+        const body  = document.getElementById('facModalBody');
+        const title = document.getElementById('facModalTitle');
+        const key   = employeeId + '|' + (semesterId || '');
 
         body.innerHTML = `
             <div class="fac-loading">
@@ -1356,15 +1733,15 @@
             </div>
         `;
 
-        modal.classList.add('open');
-        document.body.style.overflow = 'hidden';
-
-        if (facCache[employeeId]) {
-            renderFacultyDetail(facCache[employeeId]);
+        if (facCache[key]) {
+            renderFacultyDetail(facCache[key]);
             return;
         }
 
-        fetch(`/faculty-info-data/${encodeURIComponent(employeeId)}/`)
+        const url = `/faculty-info-data/${encodeURIComponent(employeeId)}/`
+            + (semesterId ? `?semester=${encodeURIComponent(semesterId)}` : '');
+
+        fetch(url)
             .then(r => r.json())
             .then(data => {
                 if (data.error) {
@@ -1375,7 +1752,7 @@
                     </div>`;
                     return;
                 }
-                facCache[employeeId] = data;
+                facCache[key] = data;
                 renderFacultyDetail(data);
             })
             .catch(err => {
@@ -1385,6 +1762,14 @@
                     <p>Network error: ${escapeHtml(String(err))}</p>
                 </div>`;
             });
+    }
+
+    function changeFacultySemester(semesterId) {
+        if (!currentFacultyId) return;
+        document.querySelectorAll('#facSemesterPicker .fac-semester-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.semesterId === String(semesterId));
+        });
+        loadFacultyDetail(currentFacultyId, semesterId);
     }
 
     function closeFacultyModal() {
@@ -1403,6 +1788,23 @@
 
         title.textContent = d.full_name || 'Faculty Member';
         empId.textContent = d.employee_id || '—';
+
+        const picker = document.getElementById('facSemesterPicker');
+        const semesterOptions = d.semester_options || [];
+        if (picker) {
+            picker.innerHTML = semesterOptions.length > 1
+                ? `<div class="fac-semester-tabs">
+                       ${semesterOptions.map(s => `
+                           <button type="button"
+                                   class="fac-semester-tab ${String(s.id) === String(d.semester_id) ? 'active' : ''}"
+                                   data-semester-id="${s.id}"
+                                   title="${escapeHtml(s.term || s.label)}"
+                                   onclick="changeFacultySemester(${s.id})">
+                               ${escapeHtml(s.label)}
+                           </button>`).join('')}
+                   </div>`
+                : '';
+        }
 
         const profileHtml = `
             <div class="fac-section">
@@ -1522,8 +1924,15 @@
         document.getElementById('edit_department').value       = row.dataset.department || '';
         document.getElementById('edit_specialization').value   = row.dataset.specialization || '';
         document.getElementById('edit_attained_degree').value  = row.dataset.attainedDegree || '';
-        document.getElementById('edit_academic_rank').value    = row.dataset.academicRank || '';
-        document.getElementById('edit_employment_type').value  = row.dataset.employmentType || 'FULL';
+        
+        // Handle custom select update
+        const rankSelect = document.getElementById('edit_academic_rank');
+        rankSelect.value = row.dataset.academicRank || '';
+        rankSelect.dispatchEvent(new Event('change')); // Trigger sync to custom UI
+
+        const empSelect = document.getElementById('edit_employment_type');
+        empSelect.value = row.dataset.employmentType || 'FULL';
+        empSelect.dispatchEvent(new Event('change')); // Trigger sync to custom UI
 
         const isActive = row.dataset.isActive === '1';
         document.getElementById('edit_is_active').checked = isActive;
@@ -1569,7 +1978,7 @@
         const department   = document.getElementById('edit_department').value.trim();
         const specialization = document.getElementById('edit_specialization').value.trim();
         const attainedDegree = document.getElementById('edit_attained_degree').value.trim();
-        const academicRank   = document.getElementById('edit_academic_rank').value.trim();
+        const academicRank   = document.getElementById('edit_academic_rank').value;
         const employmentType = document.getElementById('edit_employment_type').value;
         const isActive     = document.getElementById('edit_is_active').checked;
 
@@ -1636,8 +2045,15 @@
         document.getElementById('add_department').value         = '';
         document.getElementById('add_specialization').value     = '';
         document.getElementById('add_attained_degree').value    = '';
-        document.getElementById('add_academic_rank').value      = '';
-        document.getElementById('add_employment_type').value    = 'PART';
+        
+        const rankSelect = document.getElementById('add_academic_rank');
+        rankSelect.value = '';
+        rankSelect.dispatchEvent(new Event('change'));
+
+        const empSelect = document.getElementById('add_employment_type');
+        empSelect.value = 'PART';
+        empSelect.dispatchEvent(new Event('change'));
+
         document.getElementById('add_password').value           = '';
         document.getElementById('add_confirm_password').value   = '';
         document.getElementById('add_is_active').checked        = true;
@@ -1688,7 +2104,7 @@
         const department     = document.getElementById('add_department').value.trim();
         const specialization = document.getElementById('add_specialization').value.trim();
         const attainedDegree = document.getElementById('add_attained_degree').value.trim();
-        const academicRank   = document.getElementById('add_academic_rank').value.trim();
+        const academicRank   = document.getElementById('add_academic_rank').value;
         const employmentType = document.getElementById('add_employment_type').value;
         const password       = document.getElementById('add_password').value;
         const confirmPassword= document.getElementById('add_confirm_password').value;

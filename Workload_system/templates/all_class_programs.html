@@ -1,4 +1,5 @@
 {% extends 'base_with_sidebar.html' %}
+{% load static %}
 
 {% block title %}All Class Programs | Faculty Workload System{% endblock %}
 
@@ -168,40 +169,40 @@
     .modal-container::-webkit-scrollbar-thumb:hover { background: #a0a7ae; }
 
     /* OFFICIAL FORM */
-    .official-form { background: #fff; padding: 14px 16px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 12px; }
-    .official-form .form-header { display: grid; grid-template-columns: 190px 1fr 210px; border: 1.5px solid #0f172a; }
-    .official-form .form-header .logo-box { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px; border-right: 1.5px solid #0f172a; background: #fdfdfd; }
-    .official-form .form-header .logo-box .logo-placeholder { width: 52px; height: 52px; border: 1px solid #94a3b8; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 8.5px; color: #64748b; font-weight: 600; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); text-align: center; line-height: 1.1; }
+    .official-form { background: #fff; padding: 14px 16px; border: 1px solid #000; border-radius: 6px; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 12px; }
+    .official-form .form-header { display: grid; grid-template-columns: 190px 1fr 210px; border: 1.5px solid #000; }
+    .official-form .form-header .logo-box { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px; border-right: 1.5px solid #000; background: #fdfdfd; }
+    .official-form .form-header .logo-box .logo-placeholder { width: 52px; height: 52px; border: 1px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 8.5px; color: #64748b; font-weight: 600; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); text-align: center; line-height: 1.1; }
     .official-form .form-header .school-block { text-align: center; padding: 8px 12px; line-height: 1.3; display: flex; flex-direction: column; justify-content: center; }
     .official-form .form-header .school-block .rep { font-size: 11px; color: #475569; font-weight: 500; }
     .official-form .form-header .school-block .school-name { font-size: 14px; font-weight: 800; color: #0f172a; letter-spacing: 0.6px; margin-top: 1px; }
     .official-form .form-header .school-block .school-sub { font-size: 11px; color: #64748b; font-style: italic; }
     .official-form .form-header .school-block .college { font-size: 11.5px; font-weight: 700; color: #1e40af; letter-spacing: 0.4px; margin-top: 3px; }
-    .official-form .form-header .school-block .doc-title { font-size: 12px; font-weight: 800; color: #0f172a; letter-spacing: 0.8px; margin-top: 4px; padding-top: 4px; border-top: 1px solid #cbd5e1; }
-    .official-form .form-header .ref-box { border-left: 1.5px solid #0f172a; padding: 8px 10px; font-size: 10px; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-between; background: #fdfdfd; }
+    .official-form .form-header .school-block .doc-title { font-size: 12px; font-weight: 800; color: #0f172a; letter-spacing: 0.8px; margin-top: 4px; padding-top: 4px; border-top: 1px solid #000; }
+    .official-form .form-header .ref-box { border-left: 1.5px solid #000; padding: 8px 10px; font-size: 10px; line-height: 1.4; display: flex; flex-direction: column; justify-content: space-between; background: #fdfdfd; }
     .official-form .form-header .ref-box .row-line { display: flex; justify-content: space-between; gap: 6px; font-weight: 500; }
     .official-form .form-header .ref-box .ref-label { color: #475569; }
     .official-form .form-header .ref-box .ref-value { color: #0f172a; font-weight: 700; }
-    .official-form .form-header .ref-box .tuv { text-align: center; padding: 6px 4px 2px; border-top: 1px dashed #cbd5e1; margin-top: 4px; }
+    .official-form .form-header .ref-box .tuv { text-align: center; padding: 6px 4px 2px; border-top: 1px solid #000; margin-top: 4px; }
     .official-form .form-header .ref-box .tuv .tuv-label { font-weight: 800; color: #1e40af; font-size: 13px; letter-spacing: 0.8px; margin-bottom: 2px; }
     .official-form .form-header .ref-box .tuv .tuv-sub { font-size: 8.5px; line-height: 1.3; color: #64748b; }
 
     .official-form .faculty-info-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; margin-bottom: 6px; }
-    .official-form .faculty-info-table td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: middle; }
+    .official-form .faculty-info-table td { border: 1px solid #000; padding: 5px 8px; vertical-align: middle; }
     .official-form .faculty-info-table .label { font-weight: 600; color: #475569; width: 130px; background: #f8fafc; }
     .official-form .faculty-info-table .value { font-weight: 600; color: #0f172a; }
 
     /* Inline editable inputs */
-    .official-form .inline-edit { width: 100%; border: none; border-bottom: 1px dashed #94a3b8; background: transparent; font: inherit; font-weight: 600; color: #0f172a; padding: 1px 2px; outline: none; }
+    .official-form .inline-edit { width: 100%; border: none; border-bottom: 1px solid #000; background: transparent; font: inherit; font-weight: 600; color: #0f172a; padding: 1px 2px; outline: none; }
     .official-form .inline-edit:focus { border-bottom-color: #2563eb; background: #eff6ff; }
     .official-form .inline-edit[readonly] { border-bottom-color: transparent; cursor: default; }
 
-    .official-form .inline-select { width: 100%; border: none; border-bottom: 1px dashed #94a3b8; background: transparent; font: inherit; font-weight: 600; color: #0f172a; padding: 1px 2px; outline: none; cursor: pointer; }
+    .official-form .inline-select { width: 100%; border: none; border-bottom: 1px solid #000; background: transparent; font: inherit; font-weight: 600; color: #0f172a; padding: 1px 2px; outline: none; cursor: pointer; }
     .official-form .inline-select:focus { border-bottom-color: #2563eb; background: #eff6ff; }
 
-    .official-form .schedule-table-wrap { border: 1.5px solid #0f172a; overflow-x: auto; border-radius: 2px; }
+    .official-form .schedule-table-wrap { border: 1.5px solid #000; overflow-x: auto; border-radius: 2px; }
     .official-form .schedule-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; min-width: 800px; }
-    .official-form .schedule-table th, .official-form .schedule-table td { border: 1px solid #475569; padding: 2px 3px; text-align: center; vertical-align: middle; height: 26px; }
+    .official-form .schedule-table th, .official-form .schedule-table td { border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; height: 26px; }
     .official-form .schedule-table thead th { background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%); font-weight: 800; font-size: 10.5px; letter-spacing: 0.6px; padding: 6px 3px; color: #0f172a; text-transform: uppercase; }
     .official-form .schedule-table th.time-head { width: 82px; background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%); color: #1e40af; }
     .official-form .schedule-table td.time-col { font-size: 10px; background: #f8fafc; font-weight: 600; white-space: nowrap; width: 82px; color: #334155; }
@@ -256,15 +257,15 @@
 
     /* ACTION TABLE */
     .official-form .action-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
-    .official-form .action-table th, .official-form .action-table td { border: 1px solid #475569; padding: 5px 8px; vertical-align: middle; }
+    .official-form .action-table th, .official-form .action-table td { border: 1px solid #000; padding: 5px 8px; vertical-align: middle; }
     .official-form .action-table thead th { background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%); font-weight: 800; text-align: center; font-size: 10.5px; color: #0f172a; text-transform: uppercase; }
-    .official-form .action-table thead tr.title-row th { background: #1e40af; color: #fff; text-align: left; font-size: 11px; letter-spacing: 0.8px; padding: 6px 10px; }
+    .official-form .action-table thead tr.title-row th { background: #fff; color: #1e40af; text-align: left; font-size: 11px; letter-spacing: 0.8px; padding: 6px 10px; border-bottom: 1px solid #000; }
     .official-form .action-table td.label-cell { text-align: left; font-weight: 700; color: #1e40af; background: #f8fafc; font-size: 11px; }
     .official-form .action-table td.sig-space { height: 42px; background: linear-gradient(180deg, transparent 60%, #f1f5f9 100%); position: relative; }
-    .official-form .action-table td.sig-space::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: 8px; border-bottom: 1px solid #94a3b8; }
+    .official-form .action-table td.sig-space::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: 8px; border-bottom: 1px solid #000; }
 
     /* Free-form action inputs */
-    .official-form .action-input { width: 100%; border: none; border-bottom: 1px dashed transparent; background: transparent; font: inherit; font-weight: 700; color: #0f172a; text-align: center; outline: none; padding: 2px; text-transform: uppercase; }
+    .official-form .action-input { width: 100%; border: none; border-bottom: 1px solid transparent; background: transparent; font: inherit; font-weight: 700; color: #0f172a; text-align: center; outline: none; padding: 2px; text-transform: uppercase; }
     .official-form .action-input[data-col="position"] { font-weight: 400; color: #334155; text-transform: none; }
     .official-form .action-input:focus { border-bottom-color: #2563eb; background: #eff6ff; }
     .official-form .action-input[readonly] { cursor: default; }
@@ -275,7 +276,7 @@
         .modal-container { max-width: 96%; }
         .official-form .schedule-table { min-width: 700px; }
         .official-form .form-header { grid-template-columns: 1fr; }
-        .official-form .form-header .logo-box, .official-form .form-header .ref-box { border: none; border-bottom: 1.5px solid #0f172a; }
+        .official-form .form-header .logo-box, .official-form .form-header .ref-box { border: none; border-bottom: 1.5px solid #000; }
         .official-form .workload-container { flex-direction: column; }
         .official-form .workload-table-left { border-right: 1.5px solid #000; }
         .official-form .workload-table-right { width: 100%; border-top: none; }
@@ -327,7 +328,7 @@
         .official-form .form-header .school-block .college     { font-size: 8pt   !important; }
         .official-form .form-header .school-block .doc-title { font-size: 9pt !important; margin-top: 2px !important; padding-top: 2px !important; border-top: 1px solid #000 !important; }
         .official-form .form-header .ref-box { border-left: 1.5px solid #000 !important; padding: 4px 6px !important; font-size: 6.5pt !important; }
-        .official-form .form-header .ref-box .tuv { padding: 2px 0 0 !important; margin-top: 2px !important; border-top: 1px dashed #000 !important; }
+        .official-form .form-header .ref-box .tuv { padding: 2px 0 0 !important; margin-top: 2px !important; border-top: 1px solid #000 !important; }
         .official-form .form-header .ref-box .tuv .tuv-label { font-size: 7pt !important; }
         .official-form .form-header .ref-box .tuv .tuv-sub   { font-size: 6pt !important; }
 
@@ -389,7 +390,7 @@
         .official-form .action-table { font-size: 7.5pt !important; margin-top: 4px !important; }
         .official-form .action-table th, .official-form .action-table td { padding: 3px 5px !important; border: 1px solid #000 !important; }
         .official-form .action-table thead th { font-size: 8pt !important; background: #f1f5f9 !important; }
-        .official-form .action-table thead tr.title-row th { font-size: 8.5pt !important; background: #1e40af !important; color: #fff !important; }
+        .official-form .action-table thead tr.title-row th { font-size: 8.5pt !important; background: #fff !important; color: #000 !important; }
         .official-form .action-table td.sig-name { font-size: 7.5pt !important; }
         .official-form .action-table td.sig-role { font-size: 7.5pt !important; }
         .official-form .action-table td.sig-space { height: 28px !important; }
@@ -907,16 +908,19 @@
                 else if (s.is_lab) cls = 'lab';
                 // Other Functions/Designations show the entered title, with the
                 // work type as a sub-label; subjects show code + section.
+                // Subjects show "CODE (L)" for labs, then the course
+                // year-section with the major abbreviated (BTVTED I-B FSM).
+                const codeLabel = esc(s.subject_code || '') + (s.is_lab ? ' (L)' : '');
                 const cellBlock = s.schedule_type === 'OTHER'
                     ? `<span class="oa-subject-title">${esc(s.subject_title || s.subject_code || '')}</span>`
                       + `<span class="oa-type">${esc(s.subject_code || '')}</span>`
-                    : `<span class="subj">${esc(s.subject_code || '')}</span>`
-                      + `<span class="section">${esc(s.section_short || s.section_display || '')}</span>`;
+                    : `<span class="subj">${codeLabel}</span>`
+                      + `<span class="section">${esc(s.section_short_abbr || s.section_short || s.section_display || '')}</span>`;
                 scheduleRows += `
                     <td class="sched-cell ${cls}" rowspan="${cell.rowspan}">
                         <div class="cell-block">
                             ${cellBlock}
-                            <span class="room-tag">🏫 ${esc(s.room || '')}</span>
+                            <span class="room-tag"> ${esc(s.room || '')}</span>
                         </div>
                     </td>`;
             });
@@ -924,6 +928,17 @@
         }
 
         // Workload rows
+        // TOTAL HOURS shows raw contact hours with the weighted figure in
+        // parentheses when it differs (mirrors the single class program page).
+        function totalHoursDisplay(raw, weighted) {
+            if (raw === undefined || raw === null) return '0';
+            let out = `${raw}`;
+            if (weighted !== undefined && weighted !== null && Number(weighted) !== Number(raw)) {
+                out += ` (${weighted})`;
+            }
+            return out;
+        }
+
         let workloadRowsHTML = '';
         const wlRows = data.workload_rows || [];
         if (wlRows.length === 0) {
@@ -942,7 +957,7 @@
                         <td class="left">${esc(r.section_display || '')}</td>
                         <td>${r.lec_hours > 0 ? r.lec_hours : ''}</td>
                         <td>${labDisplay}</td>
-                        <td>${r.weighted_hours !== undefined && r.weighted_hours > 0 ? r.weighted_hours : ''}</td>
+                        <td>${totalHoursDisplay(r.raw_hours, r.weighted_hours)}</td>
                     </tr>`;
             });
         }
@@ -1020,7 +1035,7 @@
         const actionTableHTML = `
             <table class="action-table">
                 <thead>
-                    <tr class="title-row"><th colspan="4">✍️ ACTIONS TAKEN</th></tr>
+                    <tr class="title-row"><th colspan="4">ACTIONS TAKEN</th></tr>
                     <tr>
                         <th style="width:140px;">Action</th>
                         <th>Name</th>
@@ -1053,8 +1068,8 @@
             <div class="official-form">
                 <div class="form-header">
                     <div class="logo-box">
-                        <div class="logo-placeholder">PIT<br>LOGO</div>
-                        <div class="logo-placeholder">CTE<br>LOGO</div>
+                        <img src="{% static 'PIT_logo_transparent.png' %}" alt="PIT Logo" style="height: 60px;">
+                        <img src="{% static 'CTE_logo_transparent.png' %}" alt="CTE Logo" style="height: 60px;">
                     </div>
                     <div class="school-block">
                         <div class="rep">Republic of the Philippines</div>
@@ -1128,7 +1143,7 @@
                             <tr>
                                 <th rowspan="2" style="width: 160px;">WORKLOAD</th>
                                 <th colspan="2">HOURS PER WEEK</th>
-                                <th rowspan="2" style="width: 90px;">TOTAL HOURS</th>
+                                <th rowspan="2" style="width: 90px;">TOTAL HOURS<br><span style="font-size: 9px; font-weight: 700; letter-spacing: 0.3px;">RAW (WEIGHTED)</span></th>
                             </tr>
                             <tr>
                                 <th style="width: 70px; font-size: 10px;">LEC.<br>HRS/WK</th>
@@ -1144,8 +1159,8 @@
                             <tr class="subtotal">
                                 <td class="left">Sub Total</td>
                                 <td>${data.total_lec || 0}</td>
-                                <td>${data.total_lab_raw || 0} (${data.total_lab || 0})</td>
-                                <td>${data.total_weighted || 0}</td>
+                                <td>${data.total_lab_raw || 0}${data.total_lab_raw ? ` (${data.total_lab || 0})` : ''}</td>
+                                <td>${totalHoursDisplay(data.total_raw, data.total_weighted)}</td>
                             </tr>
                             <tr class="section-header">
                                 <td colspan="3">Other Functions:</td>
@@ -1171,7 +1186,7 @@
                             </tr>
                             <tr class="grand-total">
                                 <td class="left" colspan="3" style="text-align: center;">Grand Total</td>
-                                <td>${data.grand_total_hours || 0}</td>
+                                <td>${totalHoursDisplay(data.grand_total_hours)}</td>
                             </tr>
                         </tbody>
                     </table>

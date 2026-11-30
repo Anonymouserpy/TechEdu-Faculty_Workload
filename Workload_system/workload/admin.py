@@ -49,9 +49,10 @@ class SemesterAdmin(admin.ModelAdmin):
 
 @admin.register(models.SubjectOffering)
 class SubjectOfferingAdmin(admin.ModelAdmin):
+    # PATCH 4: total_students lives here now (per-semester).
     list_display = [
         'subject_display', 'semester', 'effective_faculty_display',
-        'is_active', 'schedule_count',
+        'total_students', 'is_active', 'schedule_count',
     ]
     list_filter = [
         'semester__academic_year',
@@ -66,18 +67,17 @@ class SubjectOfferingAdmin(admin.ModelAdmin):
         'subject__year_section__course_code',
         'subject__year_section__section',
     ]
-    # FIXED: Removed 'faculty' from autocomplete (field no longer exists)
     autocomplete_fields = ['subject', 'semester']
     list_select_related = ['subject', 'subject__faculty', 'semester']
-    list_editable = ['is_active']
+    list_editable = ['total_students', 'is_active']
     inlines = []  # populated below
     fieldsets = (
         ('Offering', {
             'fields': ('subject', 'semester', 'is_active')
         }),
-        ('Assignment', {
-            # FIXED: Removed 'faculty'. Faculty is derived from Subject.
-            'fields': ('total_students',)
+        ('Enrollment', {
+            'fields': ('total_students',),
+            'description': 'Per-semester student headcount.',
         }),
         ('Notes', {
             'fields': ('notes',),
@@ -91,7 +91,6 @@ class SubjectOfferingAdmin(admin.ModelAdmin):
     subject_display.short_description = 'Subject'
 
     def effective_faculty_display(self, obj):
-        # FIXED: Uses the new property that falls back to Subject.faculty
         f = obj.effective_faculty
         return f.full_name if f else '—'
     effective_faculty_display.short_description = 'Faculty'
@@ -149,7 +148,6 @@ class FacultyProfileAdmin(admin.ModelAdmin):
     actions = ['make_chairman', 'remove_chairman', 'activate_faculty', 'deactivate_faculty']
 
     def subject_count(self, obj):
-        # Uses the Prefetch cache if available
         count = obj.subjects.filter(is_active=True).count()
         if count > 0:
             url = reverse('admin:workload_subject_changelist') + f'?faculty__id__exact={obj.employee_id}'
@@ -188,6 +186,17 @@ class FacultyProfileAdmin(admin.ModelAdmin):
     def deactivate_faculty(self, request, queryset):
         queryset.update(is_active=False)
     deactivate_faculty.short_description = "Deactivate Faculty"
+
+
+# ==================== PER-SEMESTER REMARKS ADMIN ====================
+
+@admin.register(models.FacultySemesterRemark)
+class FacultySemesterRemarkAdmin(admin.ModelAdmin):
+    list_display = ['faculty', 'semester', 'overload_hours', 'service_credits', 'updated_at']
+    list_filter = ['semester']
+    search_fields = ['faculty__full_name', 'faculty__employee_id']
+    autocomplete_fields = ['faculty', 'semester']
+    list_select_related = ['faculty', 'semester']
 
 
 # ==================== YEAR SECTION ADMIN ====================
@@ -320,18 +329,15 @@ class SubjectAdmin(admin.ModelAdmin):
         'subject_description_short',
         'year_section',
         'faculty',
-        # FIXED: Removed 'has_lecture' and 'is_laboratory' from list (now properties)
         'lecture_hours',
         'lab_hours',
         'total_hours',
-        'total_students',
         'is_active',
     ]
     list_filter = [
         'year_section__course_code',
         'year_section__year_level',
         'faculty',
-        # FIXED: Removed 'has_lecture' and 'is_laboratory' (cannot filter on properties)
         'is_active',
     ]
     search_fields = [
@@ -341,7 +347,7 @@ class SubjectAdmin(admin.ModelAdmin):
         'year_section__major',
         'year_section__section',
     ]
-    list_editable = ['total_students', 'is_active']
+    list_editable = ['is_active']
     inlines = [SubjectOfferingInline]
     autocomplete_fields = ['year_section', 'faculty']
     fieldsets = (
@@ -354,20 +360,14 @@ class SubjectAdmin(admin.ModelAdmin):
         ('Assignment', {
             'fields': ('faculty',)
         }),
-        ('Enrolment (default)', {
-            'fields': ('total_students',),
-            'description': (
-                'Default enrollment. Per-semester enrollment is set on the '
-                'SubjectOffering rows below. The Subject is retained across '
-                'academic years; only SubjectOfferings are recreated.'
-            ),
-        }),
+        # PATCH 4: 'Enrolment (default)' fieldset removed — total_students
+        # now lives on SubjectOffering (per-semester). Edit it in the inline
+        # below or on the SubjectOffering changelist.
         ('Status', {
-            # FIXED: Removed 'has_lecture' and 'is_laboratory' from editable fields
             'fields': ('is_active', 'allow_cohort_overlap')
         }),
     )
-    actions = ['activate_subjects', 'deactivate_subjects', 'reset_student_counts']
+    actions = ['activate_subjects', 'deactivate_subjects']
 
     def subject_description_short(self, obj):
         if not obj.subject_description:
@@ -387,10 +387,7 @@ class SubjectAdmin(admin.ModelAdmin):
         return obj.total_hours_per_week
     total_hours.short_description = 'Total Hrs'
 
-    def total_students(self, obj):
-        return obj.total_students
-    total_students.short_description = 'Students'
-    total_students.admin_order_field = 'total_students'
+    # PATCH 4: total_students method removed — field no longer on Subject.
 
     def activate_subjects(self, request, queryset):
         queryset.update(is_active=True)
@@ -400,13 +397,8 @@ class SubjectAdmin(admin.ModelAdmin):
         queryset.update(is_active=False)
     deactivate_subjects.short_description = "Deactivate Subjects"
 
-    def reset_student_counts(self, request, queryset):
-        updated = queryset.update(total_students=0)
-        self.message_user(
-            request,
-            f'Reset student counts for {updated} subject(s).',
-        )
-    reset_student_counts.short_description = "Reset student counts to 0"
+    # PATCH 4: reset_student_counts removed — use SubjectOfferingAdmin's
+    # reset_offering_students action instead.
 
 
 # ==================== CLASS SCHEDULE ADMIN ====================
@@ -420,7 +412,6 @@ class ClassScheduleAdmin(admin.ModelAdmin):
     ]
     list_filter = [
         'day', 'schedule_type', 'room',
-        # FIXED: Removed 'faculty' (field deleted from model)
         'offering__semester__academic_year',
         'offering__semester__semester',
     ]
@@ -428,18 +419,16 @@ class ClassScheduleAdmin(admin.ModelAdmin):
         'offering__subject__subject_code',
         'offering__subject__subject_description',
         'offering__subject__year_section__course_code',
-        'offering__subject__faculty__full_name', # FIXED: Changed traversal
+        'offering__subject__faculty__full_name',
         'room__room_code',
     ]
     date_hierarchy = 'created_at'
     readonly_fields = ['created_at', 'updated_at']
-    # FIXED: Removed 'faculty' from autocomplete (field deleted)
     autocomplete_fields = ['offering', 'room']
     list_select_related = ['offering__subject', 'offering__semester', 'offering__subject__faculty', 'room']
-    
+
     fieldsets = (
         ('Schedule Information', {
-            # FIXED: Removed 'faculty' from fields
             'fields': ('offering', 'room', 'day', 'start_time', 'end_time')
         }),
         ('Schedule Type', {
@@ -508,7 +497,8 @@ class ClassScheduleAdmin(admin.ModelAdmin):
                 schedule.start_time.strftime('%H:%M'),
                 schedule.end_time.strftime('%H:%M'),
                 schedule.schedule_type,
-                schedule.offering.total_students or subj.total_students or 0,
+                # PATCH 4: read the per-semester headcount from the offering.
+                schedule.offering.total_students or 0,
             ])
 
         return response
@@ -516,7 +506,6 @@ class ClassScheduleAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if not change:
-            # FIXED: Safely get the created_by from session since request.user is AnonymousUser
             faculty_id = request.session.get('faculty_id')
             if faculty_id:
                 try:

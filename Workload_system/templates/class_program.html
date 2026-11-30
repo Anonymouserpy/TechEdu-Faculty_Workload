@@ -1,5 +1,6 @@
 {% extends 'base_with_sidebar.html' %}
 {% load custom_filters %}
+{% load static %}
 
 {% block title %}Class Program | Faculty Workload System{% endblock %}
 
@@ -321,7 +322,7 @@
     .form-header .ref-box .tuv {
         text-align: center;
         padding: 10px 4px 4px;
-        border-top: 1px dashed var(--cp-border-strong);
+        border-top: 1px solid var(--cp-border-strong);
         margin-top: 8px;
     }
     .form-header .ref-box .tuv .tuv-label {
@@ -674,7 +675,7 @@
         color: var(--cp-primary);
         outline: none;
         padding: 2px 8px;
-        border-bottom: 2px dashed var(--cp-border-strong);
+        border-bottom: 2px solid var(--cp-border-strong);
         width: 80px;
         border-radius: 4px;
         transition: var(--cp-transition);
@@ -809,13 +810,13 @@
         text-transform: uppercase;
     }
     .action-table thead tr.title-row th {
-        background: linear-gradient(135deg, var(--cp-primary) 0%, var(--cp-primary-light) 100%);
-        color: #fff;
+        background: #fff;
+        color: var(--cp-primary);
         text-align: left;
         font-size: 11.5px;
         letter-spacing: 1.2px;
         padding: 12px 14px;
-        border-bottom: none;
+        border-bottom: 1px solid var(--cp-border-strong);
     }
     .action-table td.label-cell {
         text-align: left;
@@ -1056,7 +1057,7 @@
     .sched-modal-subject {
         text-align: center;
         padding: 20px 16px 24px;
-        border-bottom: 1px dashed var(--cp-border-strong);
+        border-bottom: 1px solid var(--cp-border-strong);
         margin-bottom: 20px;
     }
     .sched-modal-subject .subj-code {
@@ -1139,6 +1140,16 @@
     /* ══════════════════════════════════════════════════════════════
        PRINT — Folio 8.5in × 13in
        ══════════════════════════════════════════════════════════════ */
+    /* Emulates the printed page width on screen for a brief measurement pass
+       (see fitPrintToPage) so the form can be auto-scaled to a single page. */
+    html.print-measure body {
+        width: 7.9in !important; /* 8.5in page − 2 × 0.3in margins */
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        overflow: hidden !important;
+    }
+
     @page {
         size: 8.5in 13in;
         margin: 0.3in;
@@ -1161,6 +1172,7 @@
             font-size: 8pt !important;
         }
 
+        #sidebar, #sidebarToggle, #sidebarOverlay,
         .sidebar, .sidebar-toggle, .sidebar-overlay, .topbar,
         .print-actions, .no-print, .messages, .page-header,
         .sched-modal-overlay, .oa-modal-overlay {
@@ -1168,11 +1180,23 @@
             visibility: hidden !important;
         }
 
+        main {
+            margin-left: 0 !important;
+            min-height: 0 !important;
+        }
+
         .main-content {
             height: auto !important;
+            min-height: 0 !important;
             overflow: visible !important;
             padding: 0 !important;
             background: #fff !important;
+        }
+
+        /* Print Layout wrapper to handle scaling */
+        #print-layout-wrapper {
+            width: 100%;
+            display: block;
         }
 
         #classProgram, .form-container {
@@ -1198,6 +1222,10 @@
             border-right: 1.5px solid #000 !important;
             padding: 4px !important;
             background: #fff !important;
+        }
+        .form-header .logo-box img {
+            height: 48px !important;
+            width: auto !important;
         }
         .form-header .logo-box .logo-placeholder {
             width: 35px !important;
@@ -1225,7 +1253,7 @@
         .form-header .ref-box .tuv {
             padding: 2px 0 0 !important;
             margin-top: 2px !important;
-            border-top: 1px dashed #000 !important;
+            border-top: 1px solid #000 !important;
         }
         .form-header .ref-box .tuv .tuv-label {
             font-size: 7pt !important;
@@ -1381,6 +1409,16 @@
             text-align: left !important;
             color: #000 !important;
         }
+        .workload-container td .total-hours,
+        .workload-container td > span {
+            font-size: 7.5pt !important;
+            color: #000 !important;
+        }
+        .workload-container td .raw-weight-note,
+        .workload-container td > span > span {
+            font-size: 6.5pt !important;
+            color: #000 !important;
+        }
         .workload-table-right td { padding: 0 !important; }
         .remarks-grid { display: block !important; height: auto !important; }
         .remark-section {
@@ -1457,6 +1495,8 @@
             font-size: 7.5pt !important;
             padding: 2px 4px !important;
             width: 50px !important;
+            color: #000 !important;
+            border-radius: 0 !important;
         }
 
         .action-table {
@@ -1477,8 +1517,8 @@
         }
         .action-table thead tr.title-row th {
             font-size: 8.5pt !important;
-            background: #1e40af !important;
-            color: #fff !important;
+            background: #fff !important;
+            color: #000 !important;
         }
         .action-table td.label-cell {
             background: #f8fafc !important;
@@ -1632,11 +1672,7 @@
                 {% for sem in all_semesters %}
                     <option value="{{ sem.id }}"
                         {% if active_semester and active_semester.id == sem.id %}selected{% endif %}>
-                        {% if sem.academic_year %}
-                            {{ sem.academic_year.year_label }} — Sem {{ sem.semester }}
-                        {% else %}
-                            {{ sem }}
-                        {% endif %}
+                        {{ sem.get_semester_display|default:sem.semester }}
                     </option>
                 {% endfor %}
             </select>
@@ -1665,559 +1701,563 @@
         {% endif %}
     </div>
 
-    <div class="form-container" id="classProgram">
+    <!-- Print Layout Wrapper -->
+    <div id="print-layout-wrapper">
+        <div class="form-container" id="classProgram">
 
-        <!-- ═══════════ TOP HEADER ═══════════ -->
-        <div class="form-header">
-            <div class="logo-box">
-                <div class="logo-placeholder">PIT<br>LOGO</div>
-                <div class="logo-placeholder">CTE<br>LOGO</div>
-            </div>
+            <!-- ═══════════ TOP HEADER ═══════════ -->
+            <div class="form-header">
+                <div class="logo-box">
+                    <img src="{% static 'PIT_logo_transparent.png' %}" alt="PIT Logo" style="height: 60px;">
+                    <img src="{% static 'CTE_logo_transparent.png' %}" alt="CTE Logo" style="height: 60px;">
+                </div>
 
-            <div class="school-block">
-                <div class="rep">Republic of the Philippines</div>
-                <div class="school-name">PALOMPON INSTITUTE OF TECHNOLOGY</div>
-                <div class="school-sub">Palompon, Leyte</div>
-                <div class="college">{{ viewing_faculty.department|default:"COLLEGE OF TEACHER EDUCATION" }}</div>
-                <div class="doc-title">INSTRUCTOR'S CLASS PROGRAM</div>
-            </div>
+                <div class="school-block">
+                    <div class="rep">Republic of the Philippines</div>
+                    <div class="school-name">PALOMPON INSTITUTE OF TECHNOLOGY</div>
+                    <div class="school-sub">Palompon, Leyte</div>
+                    <div class="college">{{ viewing_faculty.department|default:"COLLEGE OF TEACHER EDUCATION" }}</div>
+                    <div class="doc-title">INSTRUCTOR'S CLASS PROGRAM</div>
+                </div>
 
-            <div class="ref-box">
-                <div>
-                    <div class="row-line">
-                        <span class="ref-label">Ref. Code:</span>
-                        <span class="ref-value">PIT-CTE-FOR-3-2-01B</span>
+                <div class="ref-box">
+                    <div>
+                        <div class="row-line">
+                            <span class="ref-label">Ref. Code:</span>
+                            <span class="ref-value">PIT-CTE-FOR-3-2-01B</span>
+                        </div>
+                        <div class="row-line">
+                            <span class="ref-label">Rev. No:</span>
+                            <span class="ref-value">02</span>
+                        </div>
                     </div>
-                    <div class="row-line">
-                        <span class="ref-label">Rev. No:</span>
-                        <span class="ref-value">02</span>
+                    <div class="tuv">
+                        <div class="tuv-label">TUV NORD</div>
+                        <div class="tuv-sub">
+                            PIT is ISO 9001:2015 certified by<br>
+                            TUV NORD Philippines, Inc.
+                        </div>
                     </div>
                 </div>
-                <div class="tuv">
-                    <div class="tuv-label">TUV NORD</div>
-                    <div class="tuv-sub">
-                        PIT is ISO 9001:2015 certified by<br>
-                        TUV NORD Philippines, Inc.
-                    </div>
-                </div>
             </div>
-        </div>
 
-        <!-- ═══════════ FACULTY INFO ═══════════ -->
-        <table class="faculty-info-table">
-            <tr>
-                <td class="label">Faculty:</td>
-                <td class="value">{{ viewing_faculty.full_name }}</td>
-                <td class="label">Term:</td>
-                <td class="value">{{ term|default:"First Semester 2026-2027" }}</td>
-            </tr>
-            <tr>
-                <td class="label">Academic Rank:</td>
-                <td class="value">{{ viewing_faculty.academic_rank|default:"" }}</td>
-                <td class="label">Department:</td>
-                <td class="value">{{ viewing_faculty.department|default:"Technology Teacher Education" }}</td>
-            </tr>
-            <tr>
-                <td class="label">Effective Date:</td>
-                <td class="value">{{ effective_date|default:"August 3, 2026" }}</td>
-                <td class="label">College:</td>
-                <td class="value">{{ college|default:"College of Teacher Education" }}</td>
-            </tr>
-        </table>
-
-        <!-- ═══════════ SCHEDULE GRID ═══════════ -->
-        <div class="schedule-table-wrap">
-            <table class="schedule-table">
-                <thead>
-                    <tr>
-                        <th class="time-head">TIME</th>
-                        <th>MONDAY</th>
-                        <th>TUESDAY</th>
-                        <th>WEDNESDAY</th>
-                        <th>THURSDAY</th>
-                        <th>FRIDAY</th>
-                        <th>SATURDAY</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for time_slot in time_slots %}
-                        {% if time_slot.is_lunch %}
-                            <tr class="lunch-row">
-                                <td class="time-col">{{ time_slot.display }}</td>
-                                <td colspan="6">LUNCH BREAK</td>
-                            </tr>
-                        {% else %}
-                            <tr>
-                                <td class="time-col">{{ time_slot.display }}</td>
-
-                                {# MONDAY #}
-                                {% if time_slot.monday %}
-                                    {% if time_slot.monday.is_start %}
-                                        <td class="sched-cell {% if time_slot.monday.info.schedule_type == 'OTHER' %}office{% elif time_slot.monday.info.is_lab %}lab{% else %}lecture{% endif %}"
-                                            rowspan="{{ time_slot.monday.rowspan }}"
-                                            data-schedule-id="{{ time_slot.monday.info.id }}"
-                                            data-subject-code="{{ time_slot.monday.info.subject_code }}"
-                                            data-subject-title="{{ time_slot.monday.info.subject_title|default:'' }}"
-                                            data-section="{{ time_slot.monday.info.section_display }}"
-                                            data-room="{{ time_slot.monday.info.room }}"
-                                            data-faculty="{{ time_slot.monday.info.faculty_name|default:viewing_faculty.full_name }}"
-                                            data-type="{{ time_slot.monday.info.schedule_type }}"
-                                            data-day="MONDAY"
-                                            data-start="{{ time_slot.monday.info.start_time_raw }}"
-                                            data-end="{{ time_slot.monday.info.end_time_raw }}">
-                                            <div class="cell-block">
-                                                {% if time_slot.monday.info.schedule_type == 'OTHER' %}
-                                                    <span class="oa-subject-title">{{ time_slot.monday.info.subject_description }}</span>
-                                                    <span class="oa-type">{{ time_slot.monday.info.subject_code }}</span>
-                                                {% else %}
-                                                    <span class="subj">{{ time_slot.monday.info.subject_code }}</span>
-                                                    <span class="section">{{ time_slot.monday.info.section_short }}</span>
-                                                {% endif %}
-                                                <span class="room-tag">{{ time_slot.monday.info.room }}</span>
-                                            </div>
-                                        </td>
-                                    {% endif %}
-                                {% else %}
-                                    <td></td>
-                                {% endif %}
-
-                                {# TUESDAY #}
-                                {% if time_slot.tuesday %}
-                                    {% if time_slot.tuesday.is_start %}
-                                        <td class="sched-cell {% if time_slot.tuesday.info.schedule_type == 'OTHER' %}office{% elif time_slot.tuesday.info.is_lab %}lab{% else %}lecture{% endif %}"
-                                            rowspan="{{ time_slot.tuesday.rowspan }}"
-                                            data-schedule-id="{{ time_slot.tuesday.info.id }}"
-                                            data-subject-code="{{ time_slot.tuesday.info.subject_code }}"
-                                            data-subject-title="{{ time_slot.tuesday.info.subject_title|default:'' }}"
-                                            data-section="{{ time_slot.tuesday.info.section_display }}"
-                                            data-room="{{ time_slot.tuesday.info.room }}"
-                                            data-faculty="{{ time_slot.tuesday.info.faculty_name|default:viewing_faculty.full_name }}"
-                                            data-type="{{ time_slot.tuesday.info.schedule_type }}"
-                                            data-day="TUESDAY"
-                                            data-start="{{ time_slot.tuesday.info.start_time_raw }}"
-                                            data-end="{{ time_slot.tuesday.info.end_time_raw }}">
-                                            <div class="cell-block">
-                                                {% if time_slot.tuesday.info.schedule_type == 'OTHER' %}
-                                                    <span class="oa-subject-title">{{ time_slot.tuesday.info.subject_description }}</span>
-                                                    <span class="oa-type">{{ time_slot.tuesday.info.subject_code }}</span>
-                                                {% else %}
-                                                    <span class="subj">{{ time_slot.tuesday.info.subject_code }}</span>
-                                                    <span class="section">{{ time_slot.tuesday.info.section_short }}</span>
-                                                {% endif %}
-                                                <span class="room-tag">{{ time_slot.tuesday.info.room }}</span>
-                                            </div>
-                                        </td>
-                                    {% endif %}
-                                {% else %}
-                                    <td></td>
-                                {% endif %}
-
-                                {# WEDNESDAY #}
-                                {% if time_slot.wednesday %}
-                                    {% if time_slot.wednesday.is_start %}
-                                        <td class="sched-cell {% if time_slot.wednesday.info.schedule_type == 'OTHER' %}office{% elif time_slot.wednesday.info.is_lab %}lab{% else %}lecture{% endif %}"
-                                            rowspan="{{ time_slot.wednesday.rowspan }}"
-                                            data-schedule-id="{{ time_slot.wednesday.info.id }}"
-                                            data-subject-code="{{ time_slot.wednesday.info.subject_code }}"
-                                            data-subject-title="{{ time_slot.wednesday.info.subject_title|default:'' }}"
-                                            data-section="{{ time_slot.wednesday.info.section_display }}"
-                                            data-room="{{ time_slot.wednesday.info.room }}"
-                                            data-faculty="{{ time_slot.wednesday.info.faculty_name|default:viewing_faculty.full_name }}"
-                                            data-type="{{ time_slot.wednesday.info.schedule_type }}"
-                                            data-day="WEDNESDAY"
-                                            data-start="{{ time_slot.wednesday.info.start_time_raw }}"
-                                            data-end="{{ time_slot.wednesday.info.end_time_raw }}">
-                                            <div class="cell-block">
-                                                {% if time_slot.wednesday.info.schedule_type == 'OTHER' %}
-                                                    <span class="oa-subject-title">{{ time_slot.wednesday.info.subject_description }}</span>
-                                                    <span class="oa-type">{{ time_slot.wednesday.info.subject_code }}</span>
-                                                {% else %}
-                                                    <span class="subj">{{ time_slot.wednesday.info.subject_code }}</span>
-                                                    <span class="section">{{ time_slot.wednesday.info.section_short }}</span>
-                                                {% endif %}
-                                                <span class="room-tag">{{ time_slot.wednesday.info.room }}</span>
-                                            </div>
-                                        </td>
-                                    {% endif %}
-                                {% else %}
-                                    <td></td>
-                                {% endif %}
-
-                                {# THURSDAY #}
-                                {% if time_slot.thursday %}
-                                    {% if time_slot.thursday.is_start %}
-                                        <td class="sched-cell {% if time_slot.thursday.info.schedule_type == 'OTHER' %}office{% elif time_slot.thursday.info.is_lab %}lab{% else %}lecture{% endif %}"
-                                            rowspan="{{ time_slot.thursday.rowspan }}"
-                                            data-schedule-id="{{ time_slot.thursday.info.id }}"
-                                            data-subject-code="{{ time_slot.thursday.info.subject_code }}"
-                                            data-subject-title="{{ time_slot.thursday.info.subject_title|default:'' }}"
-                                            data-section="{{ time_slot.thursday.info.section_display }}"
-                                            data-room="{{ time_slot.thursday.info.room }}"
-                                            data-faculty="{{ time_slot.thursday.info.faculty_name|default:viewing_faculty.full_name }}"
-                                            data-type="{{ time_slot.thursday.info.schedule_type }}"
-                                            data-day="THURSDAY"
-                                            data-start="{{ time_slot.thursday.info.start_time_raw }}"
-                                            data-end="{{ time_slot.thursday.info.end_time_raw }}">
-                                            <div class="cell-block">
-                                                {% if time_slot.thursday.info.schedule_type == 'OTHER' %}
-                                                    <span class="oa-subject-title">{{ time_slot.thursday.info.subject_description }}</span>
-                                                    <span class="oa-type">{{ time_slot.thursday.info.subject_code }}</span>
-                                                {% else %}
-                                                    <span class="subj">{{ time_slot.thursday.info.subject_code }}</span>
-                                                    <span class="section">{{ time_slot.thursday.info.section_short }}</span>
-                                                {% endif %}
-                                                <span class="room-tag">{{ time_slot.thursday.info.room }}</span>
-                                            </div>
-                                        </td>
-                                    {% endif %}
-                                {% else %}
-                                    <td></td>
-                                {% endif %}
-
-                                {# FRIDAY #}
-                                {% if time_slot.friday %}
-                                    {% if time_slot.friday.is_start %}
-                                        <td class="sched-cell {% if time_slot.friday.info.schedule_type == 'OTHER' %}office{% elif time_slot.friday.info.is_lab %}lab{% else %}lecture{% endif %}"
-                                            rowspan="{{ time_slot.friday.rowspan }}"
-                                            data-schedule-id="{{ time_slot.friday.info.id }}"
-                                            data-subject-code="{{ time_slot.friday.info.subject_code }}"
-                                            data-subject-title="{{ time_slot.friday.info.subject_title|default:'' }}"
-                                            data-section="{{ time_slot.friday.info.section_display }}"
-                                            data-room="{{ time_slot.friday.info.room }}"
-                                            data-faculty="{{ time_slot.friday.info.faculty_name|default:viewing_faculty.full_name }}"
-                                            data-type="{{ time_slot.friday.info.schedule_type }}"
-                                            data-day="FRIDAY"
-                                            data-start="{{ time_slot.friday.info.start_time_raw }}"
-                                            data-end="{{ time_slot.friday.info.end_time_raw }}">
-                                            <div class="cell-block">
-                                                {% if time_slot.friday.info.schedule_type == 'OTHER' %}
-                                                    <span class="oa-subject-title">{{ time_slot.friday.info.subject_description }}</span>
-                                                    <span class="oa-type">{{ time_slot.friday.info.subject_code }}</span>
-                                                {% else %}
-                                                    <span class="subj">{{ time_slot.friday.info.subject_code }}</span>
-                                                    <span class="section">{{ time_slot.friday.info.section_short }}</span>
-                                                {% endif %}
-                                                <span class="room-tag">{{ time_slot.friday.info.room }}</span>
-                                            </div>
-                                        </td>
-                                    {% endif %}
-                                {% else %}
-                                    <td></td>
-                                {% endif %}
-
-                                {# SATURDAY #}
-                                {% if time_slot.saturday %}
-                                    {% if time_slot.saturday.is_start %}
-                                        <td class="sched-cell {% if time_slot.saturday.info.schedule_type == 'OTHER' %}office{% elif time_slot.saturday.info.is_lab %}lab{% else %}lecture{% endif %}"
-                                            rowspan="{{ time_slot.saturday.rowspan }}"
-                                            data-schedule-id="{{ time_slot.saturday.info.id }}"
-                                            data-subject-code="{{ time_slot.saturday.info.subject_code }}"
-                                            data-subject-title="{{ time_slot.saturday.info.subject_title|default:'' }}"
-                                            data-section="{{ time_slot.saturday.info.section_display }}"
-                                            data-room="{{ time_slot.saturday.info.room }}"
-                                            data-faculty="{{ time_slot.saturday.info.faculty_name|default:viewing_faculty.full_name }}"
-                                            data-type="{{ time_slot.saturday.info.schedule_type }}"
-                                            data-day="SATURDAY"
-                                            data-start="{{ time_slot.saturday.info.start_time_raw }}"
-                                            data-end="{{ time_slot.saturday.info.end_time_raw }}">
-                                            <div class="cell-block">
-                                                {% if time_slot.saturday.info.schedule_type == 'OTHER' %}
-                                                    <span class="oa-subject-title">{{ time_slot.saturday.info.subject_description }}</span>
-                                                    <span class="oa-type">{{ time_slot.saturday.info.subject_code }}</span>
-                                                {% else %}
-                                                    <span class="subj">{{ time_slot.saturday.info.subject_code }}</span>
-                                                    <span class="section">{{ time_slot.saturday.info.section_short }}</span>
-                                                {% endif %}
-                                                <span class="room-tag">{{ time_slot.saturday.info.room }}</span>
-                                            </div>
-                                        </td>
-                                    {% endif %}
-                                {% else %}
-                                    <td></td>
-                                {% endif %}
-                            </tr>
-                        {% endif %}
-                    {% endfor %}
-                </tbody>
+            <!-- ═══════════ FACULTY INFO ═══════════ -->
+            <table class="faculty-info-table">
+                <tr>
+                    <td class="label">Faculty:</td>
+                    <td class="value">{{ viewing_faculty.full_name }}</td>
+                    <td class="label">Term:</td>
+                    <td class="value">{{ term|default:"First Semester 2026-2027" }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Academic Rank:</td>
+                    <td class="value">{{ viewing_faculty.academic_rank|default:"" }}</td>
+                    <td class="label">Department:</td>
+                    <td class="value">{{ viewing_faculty.department|default:"Technology Teacher Education" }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Effective Date:</td>
+                    <td class="value">{{ effective_date|default:"August 3, 2026" }}</td>
+                    <td class="label">College:</td>
+                    <td class="value">{{ college|default:"College of Teacher Education" }}</td>
+                </tr>
             </table>
-        </div>
 
-        <!-- ═══════════ WORKLOAD TABLE (SPLIT LAYOUT) ═══════════ -->
-        <div class="workload-container">
+            <!-- ═══════════ SCHEDULE GRID ═══════════ -->
+            <div class="schedule-table-wrap">
+                <table class="schedule-table">
+                    <thead>
+                        <tr>
+                            <th class="time-head">TIME</th>
+                            <th>MONDAY</th>
+                            <th>TUESDAY</th>
+                            <th>WEDNESDAY</th>
+                            <th>THURSDAY</th>
+                            <th>FRIDAY</th>
+                            <th>SATURDAY</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for time_slot in time_slots %}
+                            {% if time_slot.is_lunch %}
+                                <tr class="lunch-row">
+                                    <td class="time-col">{{ time_slot.display }}</td>
+                                    <td colspan="6">LUNCH BREAK</td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td class="time-col">{{ time_slot.display }}</td>
 
-            <!-- LEFT TABLE -->
-            <table class="workload-table-left">
-                <thead>
-                    <tr>
-                        <th rowspan="2" style="width: 160px;">WORKLOAD</th>
-                        <th colspan="2">HOURS PER WEEK</th>
-                        <th rowspan="2" style="width: 90px;">TOTAL HOURS</th>
-                    </tr>
-                    <tr>
-                        <th style="width: 70px; font-size: 10px;">LEC.<br>HRS/WK</th>
-                        <th style="width: 70px; font-size: 10px;">LAB.<br>HRS/WK</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr class="section-header">
-                        <td colspan="3">Teaching Load/s:</td>
-                        <td></td>
-                    </tr>
+                                    {# MONDAY #}
+                                    {% if time_slot.monday %}
+                                        {% if time_slot.monday.is_start %}
+                                            <td class="sched-cell {% if time_slot.monday.info.schedule_type == 'OTHER' %}office{% elif time_slot.monday.info.is_lab %}lab{% else %}lecture{% endif %}"
+                                                rowspan="{{ time_slot.monday.rowspan }}"
+                                                data-schedule-id="{{ time_slot.monday.info.id }}"
+                                                data-subject-code="{{ time_slot.monday.info.subject_code }}"
+                                                data-subject-title="{{ time_slot.monday.info.subject_title|default:'' }}"
+                                                data-section="{{ time_slot.monday.info.section_display }}"
+                                                data-room="{{ time_slot.monday.info.room }}"
+                                                data-faculty="{{ time_slot.monday.info.faculty_name|default:viewing_faculty.full_name }}"
+                                                data-type="{{ time_slot.monday.info.schedule_type }}"
+                                                data-day="MONDAY"
+                                                data-start="{{ time_slot.monday.info.start_time_raw }}"
+                                                data-end="{{ time_slot.monday.info.end_time_raw }}">
+                                                <div class="cell-block">
+                                                    {% if time_slot.monday.info.schedule_type == 'OTHER' %}
+                                                        <span class="oa-subject-title">{{ time_slot.monday.info.subject_description }}</span>
+                                                        <span class="oa-type">{{ time_slot.monday.info.subject_code }}</span>
+                                                    {% else %}
+                                                        <span class="subj">{{ time_slot.monday.info.subject_code }}{% if time_slot.monday.info.is_lab %} (L){% endif %}</span>
+                                                        <span class="section">{{ time_slot.monday.info.section_short_abbr }}</span>
+                                                    {% endif %}
+                                                    <span class="room-tag">{{ time_slot.monday.info.room }}</span>
+                                                </div>
+                                            </td>
+                                        {% endif %}
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
 
-                    {% for row in workload_rows %}
-                    <tr>
-                        <td class="left">{{ row.section_display }}</td>
-                        <td>{% if row.lec_hours > 0 %}{{ row.lec_hours|floatformat:"-1" }}{% endif %}</td>
-                        <td>
-                            {% if row.lab_hours > 0 %}
-                                {{ row.lab_hours|floatformat:"-1" }} ({{ row.lab_hours_effective|floatformat:"-1" }})
+                                    {# TUESDAY #}
+                                    {% if time_slot.tuesday %}
+                                        {% if time_slot.tuesday.is_start %}
+                                            <td class="sched-cell {% if time_slot.tuesday.info.schedule_type == 'OTHER' %}office{% elif time_slot.tuesday.info.is_lab %}lab{% else %}lecture{% endif %}"
+                                                rowspan="{{ time_slot.tuesday.rowspan }}"
+                                                data-schedule-id="{{ time_slot.tuesday.info.id }}"
+                                                data-subject-code="{{ time_slot.tuesday.info.subject_code }}"
+                                                data-subject-title="{{ time_slot.tuesday.info.subject_title|default:'' }}"
+                                                data-section="{{ time_slot.tuesday.info.section_display }}"
+                                                data-room="{{ time_slot.tuesday.info.room }}"
+                                                data-faculty="{{ time_slot.tuesday.info.faculty_name|default:viewing_faculty.full_name }}"
+                                                data-type="{{ time_slot.tuesday.info.schedule_type }}"
+                                                data-day="TUESDAY"
+                                                data-start="{{ time_slot.tuesday.info.start_time_raw }}"
+                                                data-end="{{ time_slot.tuesday.info.end_time_raw }}">
+                                                <div class="cell-block">
+                                                    {% if time_slot.tuesday.info.schedule_type == 'OTHER' %}
+                                                        <span class="oa-subject-title">{{ time_slot.tuesday.info.subject_description }}</span>
+                                                        <span class="oa-type">{{ time_slot.tuesday.info.subject_code }}</span>
+                                                    {% else %}
+                                                        <span class="subj">{{ time_slot.tuesday.info.subject_code }}{% if time_slot.tuesday.info.is_lab %} (L){% endif %}</span>
+                                                        <span class="section">{{ time_slot.tuesday.info.section_short_abbr }}</span>
+                                                    {% endif %}
+                                                    <span class="room-tag">{{ time_slot.tuesday.info.room }}</span>
+                                                </div>
+                                            </td>
+                                        {% endif %}
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+
+                                    {# WEDNESDAY #}
+                                    {% if time_slot.wednesday %}
+                                        {% if time_slot.wednesday.is_start %}
+                                            <td class="sched-cell {% if time_slot.wednesday.info.schedule_type == 'OTHER' %}office{% elif time_slot.wednesday.info.is_lab %}lab{% else %}lecture{% endif %}"
+                                                rowspan="{{ time_slot.wednesday.rowspan }}"
+                                                data-schedule-id="{{ time_slot.wednesday.info.id }}"
+                                                data-subject-code="{{ time_slot.wednesday.info.subject_code }}"
+                                                data-subject-title="{{ time_slot.wednesday.info.subject_title|default:'' }}"
+                                                data-section="{{ time_slot.wednesday.info.section_display }}"
+                                                data-room="{{ time_slot.wednesday.info.room }}"
+                                                data-faculty="{{ time_slot.wednesday.info.faculty_name|default:viewing_faculty.full_name }}"
+                                                data-type="{{ time_slot.wednesday.info.schedule_type }}"
+                                                data-day="WEDNESDAY"
+                                                data-start="{{ time_slot.wednesday.info.start_time_raw }}"
+                                                data-end="{{ time_slot.wednesday.info.end_time_raw }}">
+                                                <div class="cell-block">
+                                                    {% if time_slot.wednesday.info.schedule_type == 'OTHER' %}
+                                                        <span class="oa-subject-title">{{ time_slot.wednesday.info.subject_description }}</span>
+                                                        <span class="oa-type">{{ time_slot.wednesday.info.subject_code }}</span>
+                                                    {% else %}
+                                                        <span class="subj">{{ time_slot.wednesday.info.subject_code }}{% if time_slot.wednesday.info.is_lab %} (L){% endif %}</span>
+                                                        <span class="section">{{ time_slot.wednesday.info.section_short_abbr }}</span>
+                                                    {% endif %}
+                                                    <span class="room-tag">{{ time_slot.wednesday.info.room }}</span>
+                                                </div>
+                                            </td>
+                                        {% endif %}
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+
+                                    {# THURSDAY #}
+                                    {% if time_slot.thursday %}
+                                        {% if time_slot.thursday.is_start %}
+                                            <td class="sched-cell {% if time_slot.thursday.info.schedule_type == 'OTHER' %}office{% elif time_slot.thursday.info.is_lab %}lab{% else %}lecture{% endif %}"
+                                                rowspan="{{ time_slot.thursday.rowspan }}"
+                                                data-schedule-id="{{ time_slot.thursday.info.id }}"
+                                                data-subject-code="{{ time_slot.thursday.info.subject_code }}"
+                                                data-subject-title="{{ time_slot.thursday.info.subject_title|default:'' }}"
+                                                data-section="{{ time_slot.thursday.info.section_display }}"
+                                                data-room="{{ time_slot.thursday.info.room }}"
+                                                data-faculty="{{ time_slot.thursday.info.faculty_name|default:viewing_faculty.full_name }}"
+                                                data-type="{{ time_slot.thursday.info.schedule_type }}"
+                                                data-day="THURSDAY"
+                                                data-start="{{ time_slot.thursday.info.start_time_raw }}"
+                                                data-end="{{ time_slot.thursday.info.end_time_raw }}">
+                                                <div class="cell-block">
+                                                    {% if time_slot.thursday.info.schedule_type == 'OTHER' %}
+                                                        <span class="oa-subject-title">{{ time_slot.thursday.info.subject_description }}</span>
+                                                        <span class="oa-type">{{ time_slot.thursday.info.subject_code }}</span>
+                                                    {% else %}
+                                                        <span class="subj">{{ time_slot.thursday.info.subject_code }}{% if time_slot.thursday.info.is_lab %} (L){% endif %}</span>
+                                                        <span class="section">{{ time_slot.thursday.info.section_short_abbr }}</span>
+                                                    {% endif %}
+                                                    <span class="room-tag">{{ time_slot.thursday.info.room }}</span>
+                                                </div>
+                                            </td>
+                                        {% endif %}
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+
+                                    {# FRIDAY #}
+                                    {% if time_slot.friday %}
+                                        {% if time_slot.friday.is_start %}
+                                            <td class="sched-cell {% if time_slot.friday.info.schedule_type == 'OTHER' %}office{% elif time_slot.friday.info.is_lab %}lab{% else %}lecture{% endif %}"
+                                                rowspan="{{ time_slot.friday.rowspan }}"
+                                                data-schedule-id="{{ time_slot.friday.info.id }}"
+                                                data-subject-code="{{ time_slot.friday.info.subject_code }}"
+                                                data-subject-title="{{ time_slot.friday.info.subject_title|default:'' }}"
+                                                data-section="{{ time_slot.friday.info.section_display }}"
+                                                data-room="{{ time_slot.friday.info.room }}"
+                                                data-faculty="{{ time_slot.friday.info.faculty_name|default:viewing_faculty.full_name }}"
+                                                data-type="{{ time_slot.friday.info.schedule_type }}"
+                                                data-day="FRIDAY"
+                                                data-start="{{ time_slot.friday.info.start_time_raw }}"
+                                                data-end="{{ time_slot.friday.info.end_time_raw }}">
+                                                <div class="cell-block">
+                                                    {% if time_slot.friday.info.schedule_type == 'OTHER' %}
+                                                        <span class="oa-subject-title">{{ time_slot.friday.info.subject_description }}</span>
+                                                        <span class="oa-type">{{ time_slot.friday.info.subject_code }}</span>
+                                                    {% else %}
+                                                        <span class="subj">{{ time_slot.friday.info.subject_code }}{% if time_slot.friday.info.is_lab %} (L){% endif %}</span>
+                                                        <span class="section">{{ time_slot.friday.info.section_short_abbr }}</span>
+                                                    {% endif %}
+                                                    <span class="room-tag">{{ time_slot.friday.info.room }}</span>
+                                                </div>
+                                            </td>
+                                        {% endif %}
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+
+                                    {# SATURDAY #}
+                                    {% if time_slot.saturday %}
+                                        {% if time_slot.saturday.is_start %}
+                                            <td class="sched-cell {% if time_slot.saturday.info.schedule_type == 'OTHER' %}office{% elif time_slot.saturday.info.is_lab %}lab{% else %}lecture{% endif %}"
+                                                rowspan="{{ time_slot.saturday.rowspan }}"
+                                                data-schedule-id="{{ time_slot.saturday.info.id }}"
+                                                data-subject-code="{{ time_slot.saturday.info.subject_code }}"
+                                                data-subject-title="{{ time_slot.saturday.info.subject_title|default:'' }}"
+                                                data-section="{{ time_slot.saturday.info.section_display }}"
+                                                data-room="{{ time_slot.saturday.info.room }}"
+                                                data-faculty="{{ time_slot.saturday.info.faculty_name|default:viewing_faculty.full_name }}"
+                                                data-type="{{ time_slot.saturday.info.schedule_type }}"
+                                                data-day="SATURDAY"
+                                                data-start="{{ time_slot.saturday.info.start_time_raw }}"
+                                                data-end="{{ time_slot.saturday.info.end_time_raw }}">
+                                                <div class="cell-block">
+                                                    {% if time_slot.saturday.info.schedule_type == 'OTHER' %}
+                                                        <span class="oa-subject-title">{{ time_slot.saturday.info.subject_description }}</span>
+                                                        <span class="oa-type">{{ time_slot.saturday.info.subject_code }}</span>
+                                                    {% else %}
+                                                        <span class="subj">{{ time_slot.saturday.info.subject_code }}{% if time_slot.saturday.info.is_lab %} (L){% endif %}</span>
+                                                        <span class="section">{{ time_slot.saturday.info.section_short_abbr }}</span>
+                                                    {% endif %}
+                                                    <span class="room-tag">{{ time_slot.saturday.info.room }}</span>
+                                                </div>
+                                            </td>
+                                        {% endif %}
+                                    {% else %}
+                                        <td></td>
+                                    {% endif %}
+                                </tr>
                             {% endif %}
-                        </td>
-                        <td>
-                            <span class="total-hours" style="display:block; font-size:13px; font-weight:800; color:var(--cp-primary);">
-                                {{ row.weighted_hours|floatformat:"-1" }}
-                            </span>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="4" style="text-align: center; color: var(--cp-text-muted); font-style: italic; padding: 16px;">
-                            No scheduled subjects yet.
-                        </td>
-                    </tr>
-                    {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
-                    <tr class="subtotal">
-                        <td class="left">Sub Total</td>
-                        <td>{{ total_lec|floatformat:"-1" }}</td>
-                        <td>
-                            {{ total_lab_raw|floatformat:"-1" }}
-                            {% if total_lab_raw > 0 %}({{ total_lab|floatformat:"-1" }}){% endif %}
-                        </td>
-                        <td>
-                            <span style="display:block; font-size:13px; font-weight:800; color:var(--cp-primary);">
-                                {{ total_weighted|floatformat:"-1" }}
-                            </span>
-                        </td>
-                    </tr>
+            <!-- ═══════════ WORKLOAD TABLE (SPLIT LAYOUT) ═══════════ -->
+            <div class="workload-container">
 
-                    <tr class="section-header">
-                        <td colspan="3">
-                            Other Functions:
-                            {% if can_edit_other %}
-                                <button type="button" class="oa-add-btn no-print"
-                                        onclick="openOAModal('OTHER_FUNCTION', null)"
-                                        style="margin-left: 10px;">+ Add</button>
-                            {% endif %}
-                        </td>
-                        <td></td>
-                    </tr>
-                    {% for a in other_assignments_other %}
-                        <tr class="oa-row" data-id="{{ a.id }}">
-                            <td class="left oa-title">{{ a.title }}</td>
-                            <td>{% if a.hours_per_week %}{{ a.hours_per_week|floatformat:"-1" }}{% endif %}</td>
+                <!-- LEFT TABLE -->
+                <table class="workload-table-left">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width: 160px;">WORKLOAD</th>
+                            <th colspan="2">HOURS PER WEEK</th>
+                            <th rowspan="2" style="width: 90px;">TOTAL HOURS<br><span style="font-size: 9px; font-weight: 700; letter-spacing: 0.3px;">RAW (WEIGHTED)</span></th>
+                        </tr>
+                        <tr>
+                            <th style="width: 70px; font-size: 10px;">LEC.<br>HRS/WK</th>
+                            <th style="width: 70px; font-size: 10px;">LAB.<br>HRS/WK</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="section-header">
+                            <td colspan="3">Teaching Load/s:</td>
                             <td></td>
-                            <td class="left oa-meta" style="text-align: center;">
-                                {% if can_edit_other %}
-                                <span class="oa-actions">
-                                    <button type="button" class="oa-edit-btn" data-id="{{ a.id }}" data-category="OTHER_FUNCTION" title="Edit">✎</button>
-                                    <button type="button" class="oa-del-btn"  data-id="{{ a.id }}" title="Delete">✕</button>
-                                </span>
+                        </tr>
+
+                        {% for row in workload_rows %}
+                        <tr>
+                            <td class="left">{{ row.section_display }}</td>
+                            <td>{% if row.lec_hours > 0 %}{{ row.lec_hours|floatformat:"-1" }}{% endif %}</td>
+                            <td>
+                                {% if row.lab_hours > 0 %}
+                                    {{ row.lab_hours|floatformat:"-1" }} ({{ row.lab_hours_effective|floatformat:"-1" }})
                                 {% endif %}
                             </td>
-                        </tr>
-                    {% endfor %}
-                    <tr class="subtotal">
-                        <td class="left">Sub Total</td>
-                        <td>{{ other_hours_total|floatformat:"-1" }}</td>
-                        <td></td>
-                        <td>{{ other_hours_total|floatformat:"-1" }}</td>
-                    </tr>
-
-                    <tr class="section-header">
-                        <td colspan="3">
-                            Designation:
-                            {% if can_edit_other %}
-                                <button type="button" class="oa-add-btn no-print"
-                                        onclick="openOAModal('DESIGNATION', null)"
-                                        style="margin-left: 10px;">+ Add</button>
-                            {% endif %}
-                        </td>
-                        <td></td>
-                    </tr>
-                    {% for a in other_assignments_desig %}
-                        <tr class="oa-row" data-id="{{ a.id }}">
-                            <td class="left oa-title">{{ a.title }}</td>
-                            <td>{% if a.hours_per_week %}{{ a.hours_per_week|floatformat:"-1" }}{% endif %}</td>
-                            <td></td>
-                            <td class="left oa-meta" style="text-align: center;">
-                                {% if can_edit_other %}
-                                <span class="oa-actions">
-                                    <button type="button" class="oa-edit-btn" data-id="{{ a.id }}" data-category="DESIGNATION" title="Edit">✎</button>
-                                    <button type="button" class="oa-del-btn"  data-id="{{ a.id }}" title="Delete">✕</button>
+                            <td>
+                                <span class="total-hours" style="display:block; font-size:13px; font-weight:800; color:var(--cp-primary);">
+                                    {{ row.raw_hours|floatformat:"-1" }}{% if row.raw_hours != row.weighted_hours %}<span class="raw-weight-note" style="font-size:10.5px; font-weight:700; "> ({{ row.weighted_hours|floatformat:"-1" }})</span>{% endif %}
                                 </span>
-                                {% endif %}
                             </td>
                         </tr>
-                    {% endfor %}
-                    <tr class="subtotal">
-                        <td class="left">Sub Total</td>
-                        <td>{{ desig_hours_total|floatformat:"-1" }}</td>
-                        <td></td>
-                        <td>{{ desig_hours_total|floatformat:"-1" }}</td>
-                    </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--cp-text-muted); font-style: italic; padding: 16px;">
+                                No scheduled subjects yet.
+                            </td>
+                        </tr>
+                        {% endfor %}
 
-                    <tr class="grand-total">
-                        <td class="left" colspan="3">Grand Total</td>
-                        <td colspan="1" style="text-align: center;">{{ grand_total_hours|floatformat:"-1" }}</td>
-                    </tr>
-                </tbody>
-            </table>
+                        <tr class="subtotal">
+                            <td class="left">Sub Total</td>
+                            <td>{{ total_lec|floatformat:"-1" }}</td>
+                            <td>
+                                {{ total_lab_raw|floatformat:"-1" }}
+                                {% if total_lab_raw > 0 %}({{ total_lab|floatformat:"-1" }}){% endif %}
+                            </td>
+                            <td>
+                                <span style="display:block; font-size:13px; font-weight:800; color:var(--cp-primary);">
+                                    {{ total_raw|floatformat:"-1" }}{% if total_raw != total_weighted %}<span style="font-size:10.5px; font-weight:700;"> ({{ total_weighted|floatformat:"-1" }})</span>{% endif %}
+                                </span>
+                            </td>
+                        </tr>
 
-            <!-- RIGHT TABLE: Remarks -->
-            <table class="workload-table-right">
+                        <tr class="section-header">
+                            <td colspan="3">
+                                Other Functions:
+                                {% if can_edit_other %}
+                                    <button type="button" class="oa-add-btn no-print"
+                                            onclick="openOAModal('OTHER_FUNCTION', null)"
+                                            style="margin-left: 10px;">+ Add</button>
+                                {% endif %}
+                            </td>
+                            <td></td>
+                        </tr>
+                        {% for a in other_assignments_other %}
+                            <tr class="oa-row" data-id="{{ a.id }}">
+                                <td class="left oa-title">{{ a.title }}</td>
+                                <td>{% if a.hours_per_week %}{{ a.hours_per_week|floatformat:"-1" }}{% endif %}</td>
+                                <td></td>
+                                <td class="left oa-meta" style="text-align: center;">
+                                    {% if can_edit_other %}
+                                    <span class="oa-actions">
+                                        <button type="button" class="oa-edit-btn" data-id="{{ a.id }}" data-category="OTHER_FUNCTION" title="Edit">✎</button>
+                                        <button type="button" class="oa-del-btn"  data-id="{{ a.id }}" title="Delete">✕</button>
+                                    </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        <tr class="subtotal">
+                            <td class="left">Sub Total</td>
+                            <td>{{ other_hours_total|floatformat:"-1" }}</td>
+                            <td></td>
+                            <td>{{ other_hours_total|floatformat:"-1" }}</td>
+                        </tr>
+
+                        <tr class="section-header">
+                            <td colspan="3">
+                                Designation:
+                                {% if can_edit_other %}
+                                    <button type="button" class="oa-add-btn no-print"
+                                            onclick="openOAModal('DESIGNATION', null)"
+                                            style="margin-left: 10px;">+ Add</button>
+                                {% endif %}
+                            </td>
+                            <td></td>
+                        </tr>
+                        {% for a in other_assignments_desig %}
+                            <tr class="oa-row" data-id="{{ a.id }}">
+                                <td class="left oa-title">{{ a.title }}</td>
+                                <td>{% if a.hours_per_week %}{{ a.hours_per_week|floatformat:"-1" }}{% endif %}</td>
+                                <td></td>
+                                <td class="left oa-meta" style="text-align: center;">
+                                    {% if can_edit_other %}
+                                    <span class="oa-actions">
+                                        <button type="button" class="oa-edit-btn" data-id="{{ a.id }}" data-category="DESIGNATION" title="Edit">✎</button>
+                                        <button type="button" class="oa-del-btn"  data-id="{{ a.id }}" title="Delete">✕</button>
+                                    </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        <tr class="subtotal">
+                            <td class="left">Sub Total</td>
+                            <td>{{ desig_hours_total|floatformat:"-1" }}</td>
+                            <td></td>
+                            <td>{{ desig_hours_total|floatformat:"-1" }}</td>
+                        </tr>
+
+                        <tr class="grand-total">
+                            <td class="left" colspan="3">Grand Total</td>
+                            <td colspan="1" style="text-align: center;">
+                                {{ grand_total_hours|floatformat:"-1" }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- RIGHT TABLE: Remarks -->
+                <table class="workload-table-right">
+                    <thead>
+                        <tr>
+                           <th>REMARKS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="vertical-align: top; height: 100%; padding: 0 !important;">
+                                <div class="remarks-grid" style="display: flex; flex-direction: column; height: 100%;">
+
+                                    <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
+                                        <div class="remark-label">
+                                            No. of Preparations:
+                                            <span id="auto_preparations">{{ no_preparations }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
+                                        <div class="remark-label" style="margin-top: 4px;">
+                                            Overload:
+                                            <input type="text" id="input_overload" class="remark-input" placeholder="0.0"
+                                                value="{{ overload_hours }}"
+                                                onblur="saveRemarksToDB()">
+                                            <span class="print-only-inline" id="print_overload">{{ overload_hours|default:"" }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
+                                        <textarea id="remarks_overload_subjects" class="remark-textarea auto-expand" style="min-height: 50px;"
+                                                placeholder="e.g., HE 2 BTLED-HE III (W 1:00-2:30 PM)&#10;FSM 312 (TH 10:00 AM-12:00 PM)">{{ overload_subjects }}</textarea>
+                                        <div class="print-only-text">{{ overload_subjects|default:"" }}</div>
+                                    </div>
+
+                                    <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
+                                        <div class="remark-label">
+                                            Service Credits:
+                                            <input type="text" id="input_service_credits" class="remark-input" placeholder="0"
+                                                value="{{ service_credits }}"
+                                                onblur="saveRemarksToDB()">
+                                            <span class="print-only-inline" id="print_service_credits">{{ service_credits|default:"" }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="remark-section grow" style="border-bottom: 1px solid var(--cp-border-strong);">
+                                        <textarea id="remarks_adviser_notes" class="remark-textarea auto-expand" style="min-height: 80px;"
+                                                placeholder="e.g., Adviser, TechEdO&#10;Monday 9:00 AM-12:00 PM&#10;Tuesday 2:00-4:00 PM">{{ adviser_notes }}</textarea>
+                                        <div class="print-only-text">{{ adviser_notes|default:"" }}</div>
+                                    </div>
+
+                                    <div class="student-table-wrap">
+
+                                        <div class="student-table-row header-row">
+                                            <div class="student-col-left">Total Number of Students:</div>
+                                            <div class="student-col-right "
+                                                 id="right_total_students">
+                                                {{ total_students }}
+                                            </div>
+                                        </div>
+
+                                        {% for row in workload_rows %}
+                                        <div class="student-table-row">
+                                            <div class="student-col-left">
+                                                {{ row.section_display }}
+                                            </div>
+                                            <div class="student-col-right editable-cell"
+                                                 data-subject-id="{{ row.subject_id }}"
+                                                 onclick="editStudentCount(this)"
+                                                 title="Click to edit">
+                                                {{ row.students|default:"0" }}
+                                            </div>
+                                        </div>
+                                        {% empty %}
+                                        <div class="student-table-row empty-row">
+                                            No scheduled subjects.
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- ═══════════ ACTION TABLE ═══════════ -->
+            <table class="action-table">
                 <thead>
+                    <tr class="title-row">
+                        <th colspan="4">ACTIONS TAKEN</th>
+                    </tr>
                     <tr>
-                       <th>REMARKS</th>
+                        <th style="width: 140px;">Action</th>
+                        <th>Name</th>
+                        <th style="width: 140px;">Position</th>
+                        <th style="width: 200px;">Signature</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td style="vertical-align: top; height: 100%; padding: 0 !important;">
-                            <div class="remarks-grid" style="display: flex; flex-direction: column; height: 100%;">
-
-                                <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
-                                    <div class="remark-label">
-                                        No. of Preparations:
-                                        <span id="auto_preparations">{{ no_preparations }}</span>
-                                    </div>
-                                </div>
-                                <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
-                                    <div class="remark-label" style="margin-top: 4px;">
-                                        Overload:
-                                        <input type="text" id="input_overload" class="remark-input" placeholder="0.0"
-                                            value="{{ overload_hours }}"
-                                            onblur="saveRemarksToDB()">
-                                        <span class="print-only-inline" id="print_overload">{{ overload_hours|default:"" }}</span>
-                                    </div>
-                                </div>
-
-                                <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
-                                    <textarea id="remarks_overload_subjects" class="remark-textarea auto-expand" style="min-height: 50px;"
-                                            placeholder="e.g., HE 2 BTLED-HE III (W 1:00-2:30 PM)&#10;FSM 312 (TH 10:00 AM-12:00 PM)">{{ overload_subjects }}</textarea>
-                                    <div class="print-only-text">{{ overload_subjects|default:"" }}</div>
-                                </div>
-
-                                <div class="remark-section" style="border-bottom: 1px solid var(--cp-border-strong);">
-                                    <div class="remark-label">
-                                        Service Credits:
-                                        <input type="text" id="input_service_credits" class="remark-input" placeholder="0"
-                                            value="{{ service_credits }}"
-                                            onblur="saveRemarksToDB()">
-                                        <span class="print-only-inline" id="print_service_credits">{{ service_credits|default:"" }}</span>
-                                    </div>
-                                </div>
-
-                                <div class="remark-section grow" style="border-bottom: 1px solid var(--cp-border-strong);">
-                                    <textarea id="remarks_adviser_notes" class="remark-textarea auto-expand" style="min-height: 80px;"
-                                            placeholder="e.g., Adviser, TechEdO&#10;Monday 9:00 AM-12:00 PM&#10;Tuesday 2:00-4:00 PM">{{ adviser_notes }}</textarea>
-                                    <div class="print-only-text">{{ adviser_notes|default:"" }}</div>
-                                </div>
-
-                                <div class="student-table-wrap">
-
-                                    <div class="student-table-row header-row">
-                                        <div class="student-col-left">Total Number of Students:</div>
-                                        <div class="student-col-right editable-cell"
-                                             id="right_total_students"
-                                             {% if can_edit_other %}onclick="editTotalStudents(this)" title="Click to edit"{% endif %}>
-                                            {{ total_students }}
-                                        </div>
-                                    </div>
-
-                                    {% for row in workload_rows %}
-                                    <div class="student-table-row">
-                                        <div class="student-col-left">
-                                            {{ row.section_display }}
-                                        </div>
-                                        <div class="student-col-right editable-cell"
-                                             data-subject-id="{{ row.subject_id }}"
-                                             onclick="editStudentCount(this)"
-                                             title="Click to edit">
-                                            {{ row.students|default:"0" }}
-                                        </div>
-                                    </div>
-                                    {% empty %}
-                                    <div class="student-table-row empty-row">
-                                        No scheduled subjects.
-                                    </div>
-                                    {% endfor %}
-                                </div>
-
-                            </div>
+                        <td class="label-cell">Prepared by:</td>
+                        <td class="sig-name">
+                            {% if actions.prepared.name %}{{ actions.prepared.name }}{% else %}{{ viewing_faculty.full_name }}{% endif %}
                         </td>
+                        <td class="sig-role">
+                            {% if actions.prepared.position %}{{ actions.prepared.position }}{% else %}Faculty{% endif %}
+                        </td>
+                        <td class="sig-space"></td>
+                    </tr>
+                    <tr>
+                        <td class="label-cell">Reviewed by:</td>
+                        <td class="sig-name">
+                            {% if actions.reviewed.name %}{{ actions.reviewed.name }}{% endif %}
+                        </td>
+                        <td class="sig-role">
+                            {% if actions.reviewed.position %}{{ actions.reviewed.position }}{% else %}Dept. Chair{% endif %}
+                        </td>
+                        <td class="sig-space"></td>
+                    </tr>
+                    <tr>
+                        <td class="label-cell">Verified by:</td>
+                        <td class="sig-name">
+                            {% if actions.verified.name %}{{ actions.verified.name }}{% endif %}
+                        </td>
+                        <td class="sig-role">
+                            {% if actions.verified.position %}{{ actions.verified.position }}{% else %}Dean{% endif %}
+                        </td>
+                        <td class="sig-space"></td>
+                    </tr>
+                    <tr>
+                        <td class="label-cell">Approved by:</td>
+                        <td class="sig-name">
+                            {% if actions.approved.name %}{{ actions.approved.name }}{% endif %}
+                        </td>
+                        <td class="sig-role">
+                            {% if actions.approved.position %}{{ actions.approved.position }}{% else %}VPAA{% endif %}
+                        </td>
+                        <td class="sig-space"></td>
                     </tr>
                 </tbody>
             </table>
+
         </div>
-
-        <!-- ═══════════ ACTION TABLE ═══════════ -->
-        <table class="action-table">
-            <thead>
-                <tr class="title-row">
-                    <th colspan="4">ACTIONS TAKEN</th>
-                </tr>
-                <tr>
-                    <th style="width: 140px;">Action</th>
-                    <th>Name</th>
-                    <th style="width: 140px;">Position</th>
-                    <th style="width: 200px;">Signature</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td class="label-cell">Prepared by:</td>
-                    <td class="sig-name">
-                        {% if actions.prepared.name %}{{ actions.prepared.name }}{% else %}{{ viewing_faculty.full_name }}{% endif %}
-                    </td>
-                    <td class="sig-role">
-                        {% if actions.prepared.position %}{{ actions.prepared.position }}{% else %}Faculty{% endif %}
-                    </td>
-                    <td class="sig-space"></td>
-                </tr>
-                <tr>
-                    <td class="label-cell">Reviewed by:</td>
-                    <td class="sig-name">
-                        {% if actions.reviewed.name %}{{ actions.reviewed.name }}{% endif %}
-                    </td>
-                    <td class="sig-role">
-                        {% if actions.reviewed.position %}{{ actions.reviewed.position }}{% else %}Dept. Chair{% endif %}
-                    </td>
-                    <td class="sig-space"></td>
-                </tr>
-                <tr>
-                    <td class="label-cell">Verified by:</td>
-                    <td class="sig-name">
-                        {% if actions.verified.name %}{{ actions.verified.name }}{% endif %}
-                    </td>
-                    <td class="sig-role">
-                        {% if actions.verified.position %}{{ actions.verified.position }}{% else %}Dean{% endif %}
-                    </td>
-                    <td class="sig-space"></td>
-                </tr>
-                <tr>
-                    <td class="label-cell">Approved by:</td>
-                    <td class="sig-name">
-                        {% if actions.approved.name %}{{ actions.approved.name }}{% endif %}
-                    </td>
-                    <td class="sig-role">
-                        {% if actions.approved.position %}{{ actions.approved.position }}{% else %}VPAA{% endif %}
-                    </td>
-                    <td class="sig-space"></td>
-                </tr>
-            </tbody>
-        </table>
-
     </div>
 
     <!-- ═══════════ OTHER FUNCTIONS / DESIGNATION MODAL ═══════════ -->
@@ -2530,7 +2570,7 @@
                 'X-CSRFToken': getOACsrf(),
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ students: parsed }),
+            body: JSON.stringify({ students: parsed, semester: window.CP.semesterId }),
         })
         .then(r => r.json())
         .then(data => {
@@ -2571,7 +2611,7 @@
                 'X-CSRFToken': getOACsrf(),
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ total: parsed }),
+            body: JSON.stringify({ total: parsed, semester: window.CP.semesterId }),
         })
         .then(r => r.json())
         .then(data => {
@@ -2604,10 +2644,15 @@
 
         const payload = new URLSearchParams();
         payload.append('csrfmiddlewaretoken', getOACsrf());
-        payload.append('overload_hours',    document.getElementById('input_overload').value);
-        payload.append('overload_subjects', document.getElementById('remarks_overload_subjects').value);
-        payload.append('service_credits',   document.getElementById('input_service_credits').value);
-        payload.append('adviser_notes',     document.getElementById('remarks_adviser_notes').value);
+        payload.append('adviser_notes', document.getElementById('remarks_adviser_notes').value);
+        if (window.CP.semesterId) {
+            payload.append('semester', window.CP.semesterId);
+            payload.append('overload_hours',    document.getElementById('input_overload').value);
+            payload.append('overload_subjects', document.getElementById('remarks_overload_subjects').value);
+            payload.append('service_credits',   document.getElementById('input_service_credits').value);
+        } else {
+            console.warn('No semester selected; overload/service credits were not saved.');
+        }
 
         fetch(window.CP.urls.updateRemarks, {
             method: 'POST',
@@ -2626,7 +2671,62 @@
         .catch(err => console.error('Network error saving remarks:', err));
     }
 
+    /* ============================================================
+       PRINT FIT-TO-PAGE
+       Measures the form with the print stylesheet applied and, when it is
+       taller than one 8.5in × 13in page, scales it down via --print-page-scale.
+       ============================================================ */
+    const PRINT_PAGE_H_IN = 13;
+    const PRINT_PAGE_MARGIN_IN = 0.3;
+    const PRINTABLE_H_PX = (PRINT_PAGE_H_IN - PRINT_PAGE_MARGIN_IN * 2) * 96;
+
+    function withPrintStyles(callback) {
+        // Temporarily promote every @media print block to an active rule so the
+        // page lays out exactly as the printer will.
+        const toggled = [];
+        Array.from(document.styleSheets).forEach(function (sheet) {
+            let rules;
+            try { rules = sheet.cssRules; } catch (e) { return; }
+            Array.from(rules || []).forEach(function (rule) {
+                if (rule.media && rule.conditionText === 'print') {
+                    rule.media.mediaText = 'all';
+                    toggled.push(rule);
+                }
+            });
+        });
+
+        document.documentElement.classList.add('print-measure');
+        try {
+            callback();
+        } finally {
+            document.documentElement.classList.remove('print-measure');
+            toggled.forEach(function (rule) { rule.media.mediaText = 'print'; });
+        }
+    }
+
+    function fitPrintToPage() {
+        const form = document.getElementById('classProgram');
+        if (!form) return;
+        const root = document.documentElement;
+
+        root.style.removeProperty('--print-page-scale');
+
+        withPrintStyles(function () {
+            // Width is already clamped to the printable width by .print-measure,
+            // so only the height can overflow the single page.
+            const naturalHeight = form.getBoundingClientRect().height;
+            if (naturalHeight > PRINTABLE_H_PX) {
+                const scale = Math.max(PRINTABLE_H_PX / naturalHeight - 0.005, 0.35);
+                root.style.setProperty('--print-page-scale', scale.toFixed(4));
+            }
+        });
+    }
+
+    window.addEventListener('beforeprint', fitPrintToPage);
+
     function prepareAndPrint() {
+        fitPrintToPage();
+
         const overloadTA = document.getElementById('remarks_overload_subjects');
         if (overloadTA) {
             const printDiv = overloadTA.nextElementSibling;
@@ -2669,6 +2769,10 @@
         });
 
         document.querySelectorAll('.oa-add-btn').forEach(btn => {
+            // Buttons that already use an inline onclick must not be handled
+            // again here, otherwise the category is overwritten with undefined.
+            if (btn.getAttribute('onclick')) return;
+
             btn.addEventListener('click', () => {
                 openOAModal(btn.dataset.category, null);
             });
