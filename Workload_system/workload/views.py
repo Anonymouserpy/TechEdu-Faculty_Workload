@@ -3080,6 +3080,17 @@ def all_class_programs(request):
 
         page_obj.object_list = faculty_page
 
+        # ── Deep link (?faculty=employee_id) — auto-open that faculty's modal ──
+        focus_q = request.GET.get('faculty', '').strip()
+        focus_faculty_id = ''
+        if focus_q:
+            focus_faculty_id = (
+                models.FacultyProfile.objects
+                .filter(employee_id=focus_q, is_active=True)
+                .values_list('employee_id', flat=True)
+                .first()
+            ) or ''
+
         departments = models.FacultyProfile.objects.filter(
             is_active=True
         ).values_list('department', flat=True).distinct().order_by('department')
@@ -3110,6 +3121,7 @@ def all_class_programs(request):
             'clean_semesters': clean_semesters,
             'active_semester': active_semester,
             'semester_q': semester_q,
+            'focus_faculty_id': focus_faculty_id,
         }
         return render(request, 'all_class_programs.html', context)
 

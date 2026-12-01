@@ -237,6 +237,7 @@ def build_workload(faculty_subjects, semester):
             'subject_code': subject.subject_code,
             'subject_description': subject.subject_description,
             'section_display': subject.get_subject_display(),
+            'section_short_abbr': subject.section_short_abbr,
             'lec_hours': round(lec_hours, 1),
             'lab_hours': round(lab_hours, 1),
             'lab_hours_effective': effective_lab_hours,

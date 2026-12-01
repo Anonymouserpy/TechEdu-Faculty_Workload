@@ -2004,7 +2004,7 @@
 
                         {% for row in workload_rows %}
                         <tr>
-                            <td class="left">{{ row.section_display }}</td>
+                            <td class="left">{{ row.subject_code }} {{ row.section_short_abbr }}</td>
                             <td>{% if row.lec_hours > 0 %}{{ row.lec_hours|floatformat:"-1" }}{% endif %}</td>
                             <td>
                                 {% if row.lab_hours > 0 %}
@@ -2177,7 +2177,7 @@
                                         {% for row in workload_rows %}
                                         <div class="student-table-row">
                                             <div class="student-col-left">
-                                                {{ row.section_display }}
+                                                {{ row.subject_code }} {{ row.section_short_abbr }}
                                             </div>
                                             <div class="student-col-right editable-cell"
                                                  data-subject-id="{{ row.subject_id }}"

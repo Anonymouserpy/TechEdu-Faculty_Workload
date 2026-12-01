@@ -1818,7 +1818,7 @@
                 </div>
                 ${faculty.employee_id ? `
                 <a class="vf-link"
-                   href="/class-program/${encodeURIComponent(faculty.employee_id)}/${s.semester_id ? `?semester=${encodeURIComponent(s.semester_id)}` : ''}">
+                   href="/class-programs/?faculty=${encodeURIComponent(faculty.employee_id)}${s.semester_id ? `&semester=${encodeURIComponent(s.semester_id)}` : ''}">
                     View Class Program →
                 </a>` : ''}
             </div>

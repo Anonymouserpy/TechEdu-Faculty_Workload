@@ -766,6 +766,9 @@
     // ✅ Define activeSemesterId safely
     const activeSemesterId = "{{ active_semester.id|default:'' }}";
 
+    // Deep link (?faculty=<employee_id>) — auto-open that faculty's class program
+    const focusFacultyId = "{{ focus_faculty_id|default:'' }}";
+
     function getCsrf() {
         const m = document.cookie.match(/csrftoken=([^;]+)/);
         return m ? m[1] : '';
@@ -954,7 +957,7 @@
                 }
                 workloadRowsHTML += `
                     <tr>
-                        <td class="left">${esc(r.section_display || '')}</td>
+                        <td class="left">${esc(r.subject_code || '')} ${esc(r.section_short_abbr || r.section_display || '')}</td>
                         <td>${r.lec_hours > 0 ? r.lec_hours : ''}</td>
                         <td>${labDisplay}</td>
                         <td>${totalHoursDisplay(r.raw_hours, r.weighted_hours)}</td>
@@ -1000,7 +1003,7 @@
             wlRows.forEach((r) => {
                 studentRowsHTML += `
                     <div class="student-table-row">
-                        <div class="student-col-left">${esc(r.section_display || '')}</div>
+                        <div class="student-col-left">${esc(r.subject_code || '')} ${esc(r.section_short_abbr || r.section_display || '')}</div>
                         <div class="student-col-right">${r.students !== undefined && r.students > 0 ? r.students : '0'}</div>
                     </div>`;
             });
@@ -1359,6 +1362,8 @@
     });
 
     document.addEventListener('DOMContentLoaded', function() {
+        if (focusFacultyId) openModal(focusFacultyId);
+
         const messages = document.querySelectorAll('.message');
         messages.forEach(function(msg) {
             setTimeout(function() {
