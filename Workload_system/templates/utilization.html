@@ -82,6 +82,21 @@
     }
     .ru .pill strong { color: var(--ink); font-weight: 700; }
 
+    .ru .semester-picker {
+        display: inline-flex; align-items: center; gap: 8px;
+        height: 36px; padding: 0 10px 0 12px;
+        background: var(--surface); border: 1px solid var(--line-2);
+        border-radius: 6px; color: var(--ink-3);
+    }
+    .ru .semester-picker select {
+        height: 28px; max-width: 260px; border: none; background: transparent;
+        font: 600 13.5px/1 var(--font); color: var(--ink); cursor: pointer;
+    }
+    .ru .semester-picker select:focus { outline: none; }
+    .ru .semester-picker:focus-within {
+        border-color: var(--accent); box-shadow: 0 0 0 3px rgba(29,79,145,.15);
+    }
+
     /* ============================================
        KPI STRIP
        ============================================ */
@@ -751,9 +766,20 @@
         <div>
             <span class="page-eyebrow">🏫 Space Planning</span>
             <h1>Room utilization</h1>
-            <p>How often each room is scheduled this semester.</p>
+            <p>How often each room is scheduled{% if active_semester %} in {{ active_semester }}{% endif %}.</p>
         </div>
         <div class="ru-header-actions">
+            {% if clean_semesters %}
+                <form method="get" action="{% url 'utilization' %}" class="semester-picker">
+                    <svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>
+                    <label for="semesterSelect" class="sr-only">Semester</label>
+                    <select id="semesterSelect" name="semester" onchange="this.form.submit()">
+                        {% for sem in clean_semesters %}
+                            <option value="{{ sem.id }}"{% if active_semester and active_semester.id == sem.id %} selected{% endif %}>{{ sem.short_name }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            {% endif %}
             <span class="pill"><strong class="num">{{ total_rooms }}</strong> rooms</span>
             <a href="{% url 'room_list' %}" class="btn btn-outline">
                 <svg class="i"><use href="#i-building"/></svg> View rooms

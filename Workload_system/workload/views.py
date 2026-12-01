@@ -3398,7 +3398,7 @@ def utilization(request):
                 # Section only (course/year-section/major) — the code is
                 # already printed on the line above, so including it again
                 # duplicated the subject code inside every grid cell.
-                'section': subj.section_display if subj else '',
+                'section': subj.section_short_abbr if subj else '',
                 'faculty': fac.full_name if fac else '',
                 'schedule_type': (s.schedule_type or 'LECTURE').upper(),
                 'color': subject_colors.get(subj.subject_code if subj else '', 'color-0'),

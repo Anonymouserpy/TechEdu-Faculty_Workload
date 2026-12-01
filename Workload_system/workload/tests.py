@@ -279,7 +279,7 @@ class UtilizationAndProfileTests(BaseDataTestCase):
         ]
         self.assertTrue(blocks)
         for block in blocks:
-            self.assertEqual(block['section'], self.subject.section_display)
+            self.assertEqual(block['section'], self.subject.section_short_abbr)
             self.assertNotIn(self.subject.subject_code, block['section'])
 
     def test_profile_shows_academic_rank(self):
